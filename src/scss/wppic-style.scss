@@ -1114,9 +1114,58 @@ p.wp-pic-author,
 	max-width: 180px;
 }
 
+.wordpress.wp-pic .wp-pic-plugin-card-bottom .wp-pic-column-rating,
+.wordpress.wp-pic .wp-pic-theme-card-bottom .wp-pic-column-rating {
+	line-height: 1.76923076;
+}
+
+.wordpress.wp-pic .wp-pic-plugin-card-bottom .wp-pic-column-rating,
+.wordpress.wp-pic .wp-pic-plugin-card-bottom .wp-pic-column-updated,
+.wordpress.wp-pic .wp-pic-theme-card-bottom .wp-pic-column-rating,
+.wordpress.wp-pic .wp-pic-theme-card-bottom .wp-pic-column-updated {
+	margin-bottom: 4px;
+}
+
 .wordpress.wp-pic .wp-pic-plugin-card-bottom .star-rating,
-.wordpress.wp-pic .wp-pic-theme-card-bottom .star-rating {
-	display: inline;
+.wordpress.wp-pic .wp-pic-theme-card-bottom .star-rating,
+.wordpress.wp-pic .wp-pic-plugin-card-bottom .star-ratings,
+.wordpress.wp-pic .wp-pic-theme-card-bottom .star-ratings {
+	display: inline-block;
+	margin: 0;
+	padding: 0;
+	overflow: visible;
+	position: static;
+	width: auto;
+	height: auto;
+	max-width: none;
+	background: none;
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: 400;
+	white-space: nowrap;
+	line-height: 1;
+	letter-spacing: normal;
+	word-break: normal;
+	color: inherit;
+	vertical-align: middle;
+}
+
+// Blocksy and WooCommerce draw their own stars on .star-rating. Clear those glyphs here.
+.wordpress.wp-pic .star-rating::before,
+.wordpress.wp-pic .star-rating::after,
+.wordpress.wp-pic .star-rating>span::before,
+.wordpress.wp-pic .star-rating>span::after {
+	content: none;
+	display: none;
+}
+
+.wordpress.wp-pic .wp-pic-num-ratings {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-left: 4px;
+	line-height: 20px;
+	vertical-align: middle;
 }
 
 .wordpress.wp-pic .screen-reader-text {
@@ -1129,6 +1178,17 @@ p.wp-pic-author,
 	clip: rect(0 0 0 0);
 	border: 0;
 	word-wrap: normal !important;
+}
+
+.wordpress.wp-pic .star-rating .star:before {
+	display: block;
+	width: 20px;
+	height: 20px;
+	font-family: dashicons;
+	font-size: 20px;
+	font-weight: 400;
+	font-style: normal;
+	line-height: 1;
 }
 
 .wordpress.wp-pic .star-rating .star-full:before {
@@ -1152,10 +1212,15 @@ p.wp-pic-author,
 	font-weight: 400;
 	height: 20px;
 	line-height: 1;
+	margin: 0;
+	padding: 0;
+	letter-spacing: 0;
 	text-align: center;
 	text-decoration: inherit;
 	vertical-align: top;
 	width: 20px;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
 }
 
 .wordpress.wp-pic .wp-pic-plugin-card-bottom .wp-pic-column-compatibility,

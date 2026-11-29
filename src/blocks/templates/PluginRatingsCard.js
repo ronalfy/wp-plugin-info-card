@@ -100,7 +100,7 @@ const PluginRatingsCard = ( props ) => {
 										<DownloadCloud />
 									</div>
 									<div className="wp-pic-plugin-screenshots-meta-item-label">
-										{ data.active_installs.toLocaleString( 'en' ) } { __( 'Installs', 'wp-plugin-info-card' ) }
+										{ Number( data.active_installs ).toLocaleString( 'en' ) }+ { __( 'Installs', 'wp-plugin-info-card' ) }
 									</div>
 								</div>
 							</div>
