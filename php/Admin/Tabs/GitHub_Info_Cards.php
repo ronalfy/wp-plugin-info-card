@@ -99,27 +99,25 @@ class GitHub_Info_Cards {
 
 		$enable_github_info_cards = (bool) filter_input( INPUT_POST, 'enable_github_info_cards', FILTER_VALIDATE_BOOLEAN );
 		$github_info_cards_token  = sanitize_text_field( filter_input( INPUT_POST, 'github_info_cards_token', FILTER_DEFAULT ) );
-		$unauthenticated          = (bool) filter_input( INPUT_POST, 'github_info_cards_unauthenticated', FILTER_VALIDATE_BOOLEAN );
 
-		// A stored token always uses authenticated requests.
-		if ( ! empty( $github_info_cards_token ) ) {
-			$unauthenticated = false;
+		$options                             = Options::get_options( false, true );
+		$options['enable_github_info_cards'] = $enable_github_info_cards;
+
+		// Disabling must not depend on GitHub being reachable.
+		if ( ! $enable_github_info_cards ) {
+			Options::update_options( $options );
+			wp_send_json_success( $this->get_sanitized_options() );
+			return;
 		}
 
-		if ( $unauthenticated ) {
-			$github_info_cards_token = '';
-		}
-
-		$limits = $this->get_github_rate_limits( $github_info_cards_token );
-
-		// SAve options.
-		$options                                      = Options::get_options( false, true );
-		$options['enable_github_info_cards']          = $enable_github_info_cards;
+		// An empty token uses public requests. A token is optional.
 		$options['github_info_cards_token']           = $github_info_cards_token;
-		$options['github_info_cards_unauthenticated'] = $unauthenticated;
-		$options['github_info_cards_rate_limit']      = $limits['rate_limit'];
-		$options['github_info_cards_rate_remaining']  = $limits['rate_remaining'];
-		$options['github_info_cards_rate_reset']      = $limits['rate_reset'];
+		$options['github_info_cards_unauthenticated'] = false;
+
+		$limits                                      = $this->get_github_rate_limits( $github_info_cards_token );
+		$options['github_info_cards_rate_limit']     = $limits['rate_limit'];
+		$options['github_info_cards_rate_remaining'] = $limits['rate_remaining'];
+		$options['github_info_cards_rate_reset']     = $limits['rate_reset'];
 		Options::update_options( $options );
 
 		// Get options for return.
@@ -129,8 +127,8 @@ class GitHub_Info_Cards {
 
 	/**
 	 * Revoke the GitHub token via Ajax.
-	/**
-	 * Revoke the GitHub token via Ajax.
+	 *
+	 * Cards stay enabled and fall back to the public rate limit.
 	 */
 	public function ajax_revoke_github_token() {
 		$nonce = sanitize_text_field( filter_input( INPUT_POST, 'nonce', FILTER_DEFAULT ) );
@@ -144,19 +142,12 @@ class GitHub_Info_Cards {
 		}
 
 		$options                                      = Options::get_options( false, true );
-		$options['enable_github_info_cards']          = false;
+		$options['enable_github_info_cards']          = true;
 		$options['github_info_cards_token']           = '';
 		$options['github_info_cards_unauthenticated'] = false;
-		$options['github_info_cards_rate_limit']      = 0;
-		$options['github_info_cards_rate_remaining']  = 0;
-		$options['github_info_cards_rate_reset']      = 0;
 		Options::update_options( $options );
 
-		wp_send_json_success(
-			array(
-				'message' => __( 'GitHub token revoked.', 'wp-plugin-info-card' ),
-			)
-		);
+		wp_send_json_success( $this->get_sanitized_options() );
 	}
 
 	/**
@@ -175,8 +166,6 @@ class GitHub_Info_Cards {
 			$maybe_token = '';
 		}
 
-		$unauthenticated = ! empty( $options['github_info_cards_unauthenticated'] ) && empty( $options['github_info_cards_token'] );
-
 		// Refresh the rate limit for a token, or for anonymous public requests.
 		if ( $options['enable_github_info_cards'] && ! empty( $options['github_info_cards_token'] ) ) {
 			$limits                                      = $this->get_github_rate_limits( $options['github_info_cards_token'] );
@@ -184,7 +173,7 @@ class GitHub_Info_Cards {
 			$options['github_info_cards_rate_remaining'] = $limits['rate_remaining'];
 			$options['github_info_cards_rate_reset']     = $limits['rate_reset'];
 			Options::update_options( $options );
-		} elseif ( $options['enable_github_info_cards'] && $unauthenticated ) {
+		} elseif ( $options['enable_github_info_cards'] && empty( $options['github_info_cards_token'] ) ) {
 			$limits                                      = $this->get_github_rate_limits( '' );
 			$options['github_info_cards_rate_limit']     = $limits['rate_limit'];
 			$options['github_info_cards_rate_remaining'] = $limits['rate_remaining'];

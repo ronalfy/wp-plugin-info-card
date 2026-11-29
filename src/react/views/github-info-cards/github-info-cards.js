@@ -39,14 +39,42 @@ const GitHubInfoCards = () => {
 		reset,
 	} = useForm( {
 		defaultValues: {
-			enable_github_info_cards: false,
+			enable_github_info_cards: true,
 			github_info_cards_token: '',
-			github_info_cards_unauthenticated: false,
 			nonce: wppicAdminGitHubInfoCards.saveAdvancedNonce,
 		},
 	} );
 
 	const formValues = useWatch( { control } );
+
+	/**
+	 * Apply a saved options payload to the form and rate-limit table.
+	 *
+	 * @param {Object} data Options returned by the admin Ajax handlers.
+	 */
+	const applySavedOptions = ( data ) => {
+		const hasToken = ( data.github_info_cards_token || '' ).length > 0;
+		const rateResetValue = data.github_info_cards_rate_reset ? String( data.github_info_cards_rate_reset ) : '';
+		const cardsEnabled = !! data.enable_github_info_cards;
+		reset( {
+			enable_github_info_cards: cardsEnabled,
+			github_info_cards_token: data.github_info_cards_token,
+		} );
+		if ( cardsEnabled && hasToken && rateResetValue.length > 0 ) {
+			setApiValid( true );
+			setUnauthenticatedActive( false );
+		} else if ( cardsEnabled && ! hasToken && rateResetValue.length > 0 ) {
+			setApiValid( false );
+			setUnauthenticatedActive( true );
+		} else {
+			setApiValid( false );
+			setUnauthenticatedActive( false );
+		}
+		setRateLimit( data.github_info_cards_rate_limit );
+		setRateRemaining( data.github_info_cards_rate_remaining );
+		setRateReset( data.github_info_cards_rate_reset );
+		setAdvancedOptions( data );
+	};
 
 	useEffect( () => {
 		if ( advancedOptions ) {
@@ -61,28 +89,7 @@ const GitHubInfoCards = () => {
 			} );
 			const { success, data } = response.data;
 			if ( success ) {
-				const hasToken = ( data.github_info_cards_token || '' ).length > 0;
-				const rateReset = data.github_info_cards_rate_reset ? String( data.github_info_cards_rate_reset ) : '';
-				const unauthenticated = !! data.github_info_cards_unauthenticated && ! hasToken;
-				reset( {
-					enable_github_info_cards: data.enable_github_info_cards,
-					github_info_cards_token: data.github_info_cards_token,
-					github_info_cards_unauthenticated: unauthenticated,
-				} );
-				if ( data.enable_github_info_cards && hasToken && rateReset.length > 0 ) {
-					setApiValid( true );
-					setUnauthenticatedActive( false );
-				} else if ( data.enable_github_info_cards && unauthenticated && rateReset.length > 0 ) {
-					setApiValid( false );
-					setUnauthenticatedActive( true );
-				} else {
-					setApiValid( false );
-					setUnauthenticatedActive( false );
-				}
-				setRateLimit( data.github_info_cards_rate_limit );
-				setRateRemaining( data.github_info_cards_rate_remaining );
-				setRateReset( data.github_info_cards_rate_reset );
-				setAdvancedOptions( data );
+				applySavedOptions( data );
 			} else {
 				setError( 'github_info_cards_token', {
 					message: data.message,
@@ -104,45 +111,21 @@ const GitHubInfoCards = () => {
 		setSaving( true );
 		try {
 			const tokenValue = ( formData.github_info_cards_token || '' ).trim();
-			const unauthenticated = ! tokenValue.length && !! formData.github_info_cards_unauthenticated;
 			const response = await SendCommand( 'wppic_authenticate_with_github', {
 				nonce: wppicAdminGitHubInfoCards.saveNonce,
 				enable_github_info_cards: formData.enable_github_info_cards,
 				github_info_cards_token: tokenValue,
-				github_info_cards_unauthenticated: unauthenticated,
 			} );
 
 			const { success, data } = response.data;
 			if ( success ) {
-				// Show success notice.
 				setSnackbarOptions( {
 					isVisible: true,
 					type: 'success',
 					message: __( 'Settings saved', 'wp-plugin-info-card' ),
 					title: __( 'Success', 'wp-plugin-info-card' ),
 				} );
-				const hasToken = ( data.github_info_cards_token || '' ).length > 0;
-				const rateReset = data.github_info_cards_rate_reset ? String( data.github_info_cards_rate_reset ) : '';
-				const savedUnauthenticated = !! data.github_info_cards_unauthenticated && ! hasToken;
-				reset( {
-					enable_github_info_cards: data.enable_github_info_cards,
-					github_info_cards_token: data.github_info_cards_token,
-					github_info_cards_unauthenticated: savedUnauthenticated,
-				} );
-				if ( data.enable_github_info_cards && hasToken && rateReset.length > 0 ) {
-					setApiValid( true );
-					setUnauthenticatedActive( false );
-				} else if ( data.enable_github_info_cards && savedUnauthenticated && rateReset.length > 0 ) {
-					setApiValid( false );
-					setUnauthenticatedActive( true );
-				} else {
-					setApiValid( false );
-					setUnauthenticatedActive( false );
-				}
-				setRateLimit( data.github_info_cards_rate_limit );
-				setRateRemaining( data.github_info_cards_rate_remaining );
-				setRateReset( data.github_info_cards_rate_reset );
-				setAdvancedOptions( data );
+				applySavedOptions( data );
 			} else {
 				setError( 'github_info_cards_token', {
 					message: data.message,
@@ -152,7 +135,6 @@ const GitHubInfoCards = () => {
 			setError( 'github_info_cards_token', {
 				message: e.message,
 			} );
-			// Show error notice.
 			setSaving( false );
 		}
 		setSaving( false );
@@ -163,16 +145,15 @@ const GitHubInfoCards = () => {
 	 *
 	 * @param {Object} formData Form data to save.
 	 */
-	const onRevokeToken = async ( formData ) => {
+	const onRevokeToken = async () => {
 		setRevoking( true );
 		try {
 			const response = await SendCommand( 'wppic_revoke_github_token', {
 				nonce: wppicAdminGitHubInfoCards.revokeNonce,
 			} );
 
-			const { success } = response.data;
+			const { success, data } = response.data;
 			if ( success ) {
-				// Show success notice.
 				setSnackbarOptions( {
 					isVisible: true,
 					type: 'success',
@@ -181,16 +162,7 @@ const GitHubInfoCards = () => {
 						: __( 'GitHub token revoked', 'wp-plugin-info-card' ),
 					title: __( 'Success', 'wp-plugin-info-card' ),
 				} );
-				setApiValid( false );
-				setUnauthenticatedActive( false );
-				setRateLimit( null );
-				setRateRemaining( null );
-				setRateReset( null );
-				reset( {
-					enable_github_info_cards: false,
-					github_info_cards_token: '',
-					github_info_cards_unauthenticated: false,
-				} );
+				applySavedOptions( data );
 			} else {
 				setError( 'github_info_cards_token', {
 					message: __( 'Could not revoke GitHub token.', 'wp-plugin-info-card' ),
@@ -200,7 +172,6 @@ const GitHubInfoCards = () => {
 			setError( 'github_info_cards_token', {
 				message: e.message,
 			} );
-			// Show error notice.
 			setRevoking( false );
 		}
 		setRevoking( false );
@@ -215,8 +186,8 @@ const GitHubInfoCards = () => {
 		}
 		const tokenValue = ( formValues?.github_info_cards_token || '' ).trim();
 		const hasTokenField = tokenValue.length > 0;
-		const useWithoutToken = !! formValues?.github_info_cards_unauthenticated;
-		if ( apiValid && hasTokenField ) {
+		const cardsEnabled = !! getValues( 'enable_github_info_cards' );
+		if ( cardsEnabled && apiValid && hasTokenField ) {
 			return (
 				<Button
 					variant="primary"
@@ -238,51 +209,26 @@ const GitHubInfoCards = () => {
 				</Button>
 			);
 		}
-		if ( unauthenticatedActive && ! hasTokenField ) {
-			return (
-				<Button
-					variant="primary"
-					isDestructive={ true }
-					className={ classnames(
-						'wppic__btn wppic__btn-secondary wppic__btn--icon-right',
-					) }
-					onClick={ () => {
-						onRevokeToken();
-					} }
-					disabled={ revoking }
-					icon={ () => (
-						revoking ? <Spinner /> : null
-					) }
-				>
-					{
-						revoking ? __( 'Disabling…', 'wp-plugin-info-card' ) : __( 'Disable unauthenticated access', 'wp-plugin-info-card' )
-					}
-				</Button>
-			);
-		}
-		if ( getValues( 'enable_github_info_cards' ) ) {
-			const savingWithoutToken = useWithoutToken && ! hasTokenField;
-			return (
-				<Button
-					type="submit"
-					variant="primary"
-					className={ classnames(
-						'wppic__btn wppic__btn-secondary wppic__btn--icon-right',
-					) }
-					disabled={ saving }
-					icon={ () => (
-						saving ? <Spinner /> : null
-					) }
-				>
-					{
-						saving
-							? ( savingWithoutToken ? __( 'Saving…', 'wp-plugin-info-card' ) : __( 'Authenticating…', 'wp-plugin-info-card' ) )
-							: ( savingWithoutToken ? __( 'Save', 'wp-plugin-info-card' ) : __( 'Authenticate with GitHub', 'wp-plugin-info-card' ) )
-					}
-				</Button>
-			);
-		}
-		return null;
+		const authenticating = cardsEnabled && hasTokenField;
+		return (
+			<Button
+				type="submit"
+				variant="primary"
+				className={ classnames(
+					'wppic__btn wppic__btn-secondary wppic__btn--icon-right',
+				) }
+				disabled={ saving }
+				icon={ () => (
+					saving ? <Spinner /> : null
+				) }
+			>
+				{
+					saving
+						? ( authenticating ? __( 'Authenticating…', 'wp-plugin-info-card' ) : __( 'Saving…', 'wp-plugin-info-card' ) )
+						: ( authenticating ? __( 'Authenticate with GitHub', 'wp-plugin-info-card' ) : __( 'Save', 'wp-plugin-info-card' ) )
+				}
+			</Button>
+		);
 	};
 
 	const tableContent = (
@@ -302,7 +248,7 @@ const GitHubInfoCards = () => {
 										{ ...field }
 										checked={ field.value }
 										label={ __( 'Enable GitHub Info Cards', 'wp-plugin-info-card' ) }
-										help={ __( 'Enable the GitHub Info Cards block and shortcode feature. Enter a GitHub API token, or use GitHub without a token for public repositories.', 'wp-plugin-info-card' ) }
+										help={ __( 'GitHub Info Cards are on unless you turn them off. Public repositories work without a token. A personal access token is optional and raises the hourly limit.', 'wp-plugin-info-card' ) }
 										onChange={ ( e ) => {
 											field.onChange( e );
 											clearErrors( 'github_info_cards_token' );
@@ -318,9 +264,6 @@ const GitHubInfoCards = () => {
 										<Controller
 											control={ control }
 											name="github_info_cards_token"
-											rules={ {
-												required: ! formValues.github_info_cards_unauthenticated,
-											} }
 											render={ ( { field } ) => (
 												<>
 													<TextControl
@@ -329,7 +272,6 @@ const GitHubInfoCards = () => {
 														className={
 															classnames( 'wppic-admin-input',
 																{
-																	'is-required': ! formValues.github_info_cards_unauthenticated,
 																	'has-error': errors?.github_info_cards_token,
 																},
 															) }
@@ -338,7 +280,7 @@ const GitHubInfoCards = () => {
 															field.onChange( e );
 															clearErrors( 'github_info_cards_token' );
 														} }
-														help={ __( 'You will need to enter a non-expiring GitHub Personal Access Token to use this feature. You can get one from your GitHub account settings. Use a classic non-expiring token.', 'wp-plugin-info-card' ) }
+														help={ __( 'Optional. A classic non-expiring personal access token raises the GitHub API rate limit. Leave this empty to use public repositories without a token.', 'wp-plugin-info-card' ) }
 														disabled={ apiValid || revoking || saving }
 													/>
 													<p className="wppic-admin-row-description">
@@ -349,38 +291,7 @@ const GitHubInfoCards = () => {
 												</>
 											) }
 										/>
-										{
-											errors?.github_info_cards_token?.required && (
-												<Notice
-													type="error"
-													message={ __( 'Please enter a GitHub API token.', 'wp-plugin-info-card' ) }
-													icon={ () => <TriangleAlert /> }
-												/>
-											)
-										}
 									</div>
-									{
-										! ( formValues.github_info_cards_token || '' ).trim().length && (
-											<div className="wppic-admin-row">
-												<Controller
-													control={ control }
-													name="github_info_cards_unauthenticated"
-													render={ ( { field } ) => (
-														<ToggleControl
-															checked={ !! field.value }
-															label={ __( 'Use GitHub without a token (not recommended)', 'wp-plugin-info-card' ) }
-															help={ __( 'Limited to 60 requests per hour and public repositories only.', 'wp-plugin-info-card' ) }
-															onChange={ ( value ) => {
-																field.onChange( value );
-																clearErrors( 'github_info_cards_token' );
-															} }
-															disabled={ saving || revoking }
-														/>
-													) }
-												/>
-											</div>
-										)
-									}
 								</>
 							)
 						}
