@@ -2653,6 +2653,60 @@ class Shortcodes {
 	}
 
 	/**
+	 * Whether this card should print its own custom palette.
+	 *
+	 * @param array $attributes Lowercased card attributes.
+	 * @return bool
+	 */
+	private static function github_card_uses_custom_colors( array $attributes ) {
+		$class = isset( $attributes['class'] ) && is_string( $attributes['class'] ) ? $attributes['class'] : '';
+		if ( false !== strpos( $class, 'is-style-wppic-github-custom' ) ) {
+			return true;
+		}
+
+		return isset( $attributes['style'], $attributes['numchildren'] )
+			&& 'custom' === $attributes['style']
+			&& 0 === (int) $attributes['numchildren'];
+	}
+
+	/**
+	 * Inline custom properties for a card that has its own palette.
+	 *
+	 * @param array $attributes Lowercased card attributes.
+	 * @return string CSS declarations, or an empty string when the card inherits.
+	 */
+	private static function github_card_color_style( array $attributes ) {
+		if ( ! self::github_card_uses_custom_colors( $attributes ) ) {
+			return '';
+		}
+
+		$map   = array(
+			'--wppic-github-background-color'        => 'backgroundcolor',
+			'--wppic-github-text-color'              => 'textcolor',
+			'--wppic-github-icon-color'              => 'iconcolor',
+			'--wppic-github-icon-color-hover'        => 'iconcolorhover',
+			'--wppic-github-border'                  => 'bordercolor',
+			'--wppic-github-language-bg'             => 'languagebgcolor',
+			'--wppic-github-language-color'          => 'languagetextcolor',
+			'--wppic-github-sponsors-color'          => 'sponsorscolor',
+			'--wppic-github-button-bg'               => 'buttonbgcolor',
+			'--wppic-github-button-bg-hover'         => 'buttonbgcolorhover',
+			'--wppic-github-button-text-color'       => 'buttontextcolor',
+			'--wppic-github-button-text-color-hover' => 'buttontextcolorhover',
+		);
+		$rules = array();
+		foreach ( $map as $variable => $key ) {
+			$value = isset( $attributes[ $key ] ) ? $attributes[ $key ] : '';
+			if ( is_wp_error( $value ) || ! is_string( $value ) || '' === $value ) {
+				continue;
+			}
+			$rules[] = $variable . ':' . $value;
+		}
+
+		return implode( ';', $rules );
+	}
+
+	/**
 	 * GitHub Info Card shortcode.
 	 *
 	 * @param array  $attributes Shortcode attributes.
@@ -2721,47 +2775,56 @@ class Shortcodes {
 		$attributes = shortcode_atts( $defaults_attributes, $attributes, 'github-info-card' );
 
 		// Let's sanitize these one-by-one.
-		$attributes['class']                   = Functions::sanitize_attribute( $attributes, 'class', 'string' );
-		$attributes['style']                   = Functions::sanitize_attribute( $attributes, 'style', 'string' );
-		$attributes['numchildren']             = Functions::sanitize_attribute( $attributes, 'numchildren', 'integer' );
-		$attributes['cols']                    = Functions::sanitize_attribute( $attributes, 'cols', 'integer' );
-		$attributes['colgap']                  = Functions::sanitize_attribute( $attributes, 'colgap', 'integer' );
-		$attributes['rowgap']                  = Functions::sanitize_attribute( $attributes, 'rowgap', 'integer' );
-		$attributes['marginspacingtarget']     = Functions::sanitize_attribute( $attributes, 'marginspacingtarget', 'string' );
-		$attributes['marginspacing']           = Functions::sanitize_attribute( $attributes, 'marginspacing', 'string' );
-		$attributes['backgroundcolor']         = Functions::sanitize_attribute( $attributes, 'backgroundcolor', 'string' );
-		$attributes['textcolor']               = Functions::sanitize_attribute( $attributes, 'textcolor', 'string' );
-		$attributes['iconcolor']               = Functions::sanitize_attribute( $attributes, 'iconcolor', 'string' );
-		$attributes['iconcolorhover']          = Functions::sanitize_attribute( $attributes, 'iconcolorhover', 'string' );
-		$attributes['bordercolor']             = Functions::sanitize_attribute( $attributes, 'bordercolor', 'string' );
-		$attributes['languagebgcolor']         = Functions::sanitize_attribute( $attributes, 'languagebgcolor', 'string' );
-		$attributes['languagetextcolor']       = Functions::sanitize_attribute( $attributes, 'languagetextcolor', 'string' );
-		$attributes['sponsorscolor']           = Functions::sanitize_attribute( $attributes, 'sponsorscolor', 'string' );
-		$attributes['buttonbgcolor']           = Functions::sanitize_attribute( $attributes, 'buttonbgcolor', 'string' );
-		$attributes['buttonbgcolorhover']      = Functions::sanitize_attribute( $attributes, 'buttonbgcolorhover', 'string' );
-		$attributes['buttontextcolor']         = Functions::sanitize_attribute( $attributes, 'buttontextcolor', 'string' );
-		$attributes['buttontextcolorhover']    = Functions::sanitize_attribute( $attributes, 'buttontextcolorhover', 'string' );
-		$attributes['layout']                  = Functions::sanitize_attribute( $attributes, 'layout', 'string' );
-		$attributes['align']                   = Functions::sanitize_attribute( $attributes, 'align', 'string' );
-		$attributes['horizontalalign']         = Functions::sanitize_attribute( $attributes, 'horizontalalign', 'string' );
-		$attributes['uniqueid']                = Functions::sanitize_attribute( $attributes, 'uniqueid', 'string' );
-		$attributes['showtopbar']              = Functions::sanitize_attribute( $attributes, 'showtopbar', 'boolean' );
-		$attributes['showauthorbar']           = Functions::sanitize_attribute( $attributes, 'showauthorbar', 'boolean' );
-		$attributes['showstatsbar']            = Functions::sanitize_attribute( $attributes, 'showstatsbar', 'boolean' );
-		$attributes['showlastupdated']         = Functions::sanitize_attribute( $attributes, 'showlastupdated', 'boolean' );
-		$attributes['parentbuttontype']        = Functions::sanitize_attribute( $attributes, 'parentbuttontype', 'string' );
-		$attributes['username']                = Functions::sanitize_attribute( $attributes, 'username', 'string' );
-		$attributes['repo']                    = Functions::sanitize_attribute( $attributes, 'repo', 'string' );
-		$attributes['nameoverride']            = Functions::sanitize_attribute( $attributes, 'nameoverride', 'string' );
-		$attributes['loginoverride']           = Functions::sanitize_attribute( $attributes, 'loginoverride', 'string' );
-		$attributes['sponsorsurloverride']     = Functions::sanitize_attribute( $attributes, 'sponsorsurloverride', 'string' );
-		$attributes['organizationurloverride'] = Functions::sanitize_attribute( $attributes, 'organizationurloverride', 'string' );
-		$attributes['versionoverride']         = Functions::sanitize_attribute( $attributes, 'versionoverride', 'string' );
-		$attributes['overridebutton']          = Functions::sanitize_attribute( $attributes, 'overridebutton', 'boolean' );
-		$attributes['overridebuttontext']      = Functions::sanitize_attribute( $attributes, 'overridebuttontext', 'string' );
-		$attributes['overridebuttonurl']       = Functions::sanitize_attribute( $attributes, 'overridebuttonurl', 'url' );
-		$attributes['buttontype']              = Functions::sanitize_attribute( $attributes, 'buttontype', 'string' );
-		$attributes['avatarimageurl']          = Functions::sanitize_attribute( $attributes, 'avatarimageurl', 'url' );
+		$attributes['class']                = Functions::sanitize_attribute( $attributes, 'class', 'string' );
+		$attributes['style']                = Functions::sanitize_attribute( $attributes, 'style', 'string' );
+		$attributes['numchildren']          = Functions::sanitize_attribute( $attributes, 'numchildren', 'integer' );
+		$attributes['cols']                 = Functions::sanitize_attribute( $attributes, 'cols', 'integer' );
+		$attributes['colgap']               = Functions::sanitize_attribute( $attributes, 'colgap', 'integer' );
+		$attributes['rowgap']               = Functions::sanitize_attribute( $attributes, 'rowgap', 'integer' );
+		$attributes['marginspacingtarget']  = Functions::sanitize_attribute( $attributes, 'marginspacingtarget', 'string' );
+		$attributes['marginspacing']        = Functions::sanitize_attribute( $attributes, 'marginspacing', 'string' );
+		$attributes['backgroundcolor']      = Functions::sanitize_attribute( $attributes, 'backgroundcolor', 'string' );
+		$attributes['textcolor']            = Functions::sanitize_attribute( $attributes, 'textcolor', 'string' );
+		$attributes['iconcolor']            = Functions::sanitize_attribute( $attributes, 'iconcolor', 'string' );
+		$attributes['iconcolorhover']       = Functions::sanitize_attribute( $attributes, 'iconcolorhover', 'string' );
+		$attributes['bordercolor']          = Functions::sanitize_attribute( $attributes, 'bordercolor', 'string' );
+		$attributes['languagebgcolor']      = Functions::sanitize_attribute( $attributes, 'languagebgcolor', 'string' );
+		$attributes['languagetextcolor']    = Functions::sanitize_attribute( $attributes, 'languagetextcolor', 'string' );
+		$attributes['sponsorscolor']        = Functions::sanitize_attribute( $attributes, 'sponsorscolor', 'string' );
+		$attributes['buttonbgcolor']        = Functions::sanitize_attribute( $attributes, 'buttonbgcolor', 'string' );
+		$attributes['buttonbgcolorhover']   = Functions::sanitize_attribute( $attributes, 'buttonbgcolorhover', 'string' );
+		$attributes['buttontextcolor']      = Functions::sanitize_attribute( $attributes, 'buttontextcolor', 'string' );
+		$attributes['buttontextcolorhover'] = Functions::sanitize_attribute( $attributes, 'buttontextcolorhover', 'string' );
+		$attributes['layout']               = Functions::sanitize_attribute( $attributes, 'layout', 'string' );
+		$attributes['align']                = Functions::sanitize_attribute( $attributes, 'align', 'string' );
+		$attributes['horizontalalign']      = Functions::sanitize_attribute( $attributes, 'horizontalalign', 'string' );
+		$attributes['uniqueid']             = Functions::sanitize_attribute( $attributes, 'uniqueid', 'string' );
+		if ( is_wp_error( $attributes['uniqueid'] ) ) {
+			$attributes['uniqueid'] = '';
+		}
+		// Two cards must not share an id, or one card's color rules match the other.
+		static $used_github_card_ids = array();
+		if ( '' === $attributes['uniqueid'] || isset( $used_github_card_ids[ $attributes['uniqueid'] ] ) ) {
+			$attributes['uniqueid'] = 'wppic-github-card-' . wp_unique_id();
+		}
+		$used_github_card_ids[ $attributes['uniqueid'] ] = true;
+		$attributes['showtopbar']                        = Functions::sanitize_attribute( $attributes, 'showtopbar', 'boolean' );
+		$attributes['showauthorbar']                     = Functions::sanitize_attribute( $attributes, 'showauthorbar', 'boolean' );
+		$attributes['showstatsbar']                      = Functions::sanitize_attribute( $attributes, 'showstatsbar', 'boolean' );
+		$attributes['showlastupdated']                   = Functions::sanitize_attribute( $attributes, 'showlastupdated', 'boolean' );
+		$attributes['parentbuttontype']                  = Functions::sanitize_attribute( $attributes, 'parentbuttontype', 'string' );
+		$attributes['username']                          = Functions::sanitize_attribute( $attributes, 'username', 'string' );
+		$attributes['repo']                              = Functions::sanitize_attribute( $attributes, 'repo', 'string' );
+		$attributes['nameoverride']                      = Functions::sanitize_attribute( $attributes, 'nameoverride', 'string' );
+		$attributes['loginoverride']                     = Functions::sanitize_attribute( $attributes, 'loginoverride', 'string' );
+		$attributes['sponsorsurloverride']               = Functions::sanitize_attribute( $attributes, 'sponsorsurloverride', 'string' );
+		$attributes['organizationurloverride']           = Functions::sanitize_attribute( $attributes, 'organizationurloverride', 'string' );
+		$attributes['versionoverride']                   = Functions::sanitize_attribute( $attributes, 'versionoverride', 'string' );
+		$attributes['overridebutton']                    = Functions::sanitize_attribute( $attributes, 'overridebutton', 'boolean' );
+		$attributes['overridebuttontext']                = Functions::sanitize_attribute( $attributes, 'overridebuttontext', 'string' );
+		$attributes['overridebuttonurl']                 = Functions::sanitize_attribute( $attributes, 'overridebuttonurl', 'url' );
+		$attributes['buttontype']                        = Functions::sanitize_attribute( $attributes, 'buttontype', 'string' );
+		$attributes['avatarimageurl']                    = Functions::sanitize_attribute( $attributes, 'avatarimageurl', 'url' );
 
 		// Skip enqueueing the lazy load script if we're in the REST API.
 		if ( ! defined( 'WPPIC_REST_REQUEST' ) ) {
@@ -2825,11 +2888,12 @@ class Shortcodes {
 		}
 		if ( ! $maybe_local_cache && ! defined( 'WPPIC_REST_REQUEST' ) ) { // Start lazy load.
 			// Get wrapper classes for loading card.
-			$wrapper_classes = array(
+			$wrapper_classes    = array(
 				'wppic-github-info-card',
 				'layout-' . $attributes['layout'],
 				'cols-' . ( $attributes['numchildren'] > 1 ? $attributes['cols'] : 1 ),
 			);
+			$card_has_own_style = is_string( $attributes['class'] ) && 0 === strpos( $attributes['class'], 'is-style-wppic-github-' );
 			if ( 0 === $attributes['numchildren'] ) {
 				$wrapper_classes[] = 'wppic-margin-spacing-' . $attributes['marginspacing'];
 				$wrapper_classes[] = 'wppic-margin-spacing-target-' . $attributes['marginspacingtarget'];
@@ -2837,19 +2901,45 @@ class Shortcodes {
 				$wrapper_classes[] = 'is-style-wppic-github-' . $attributes['style'];
 				$wrapper_classes[] = 'align' . ( ! is_wp_error( $attributes['align'] ) && ! empty( $attributes['align'] ) ? $attributes['align'] : 'center' );
 				$wrapper_classes[] = 'horizontal-align-' . ( ! is_wp_error( $attributes['horizontalalign'] ) && ! empty( $attributes['horizontalalign'] ) ? $attributes['horizontalalign'] : 'center' );
+			} elseif ( $card_has_own_style ) {
+				$wrapper_classes[] = $attributes['class'];
 			}
 
 			$token = self::get_github_lazy_load_token( $attributes['username'], $attributes['repo'] );
 
-			// Add attributes as localized vars.
+			// Key by the card id so two cards for one repository keep their own colors.
 			wp_add_inline_script(
 				'wppic-github-info-card-lazy-load',
-				'wppicGithubInfoCardLazyLoad.cardAttributes[\'' . sanitize_title( strtolower( $attributes['username'] ) . '_' . sanitize_title( strtolower( $attributes['repo'] ) ) ) . '\'] = ' . wp_json_encode( $attributes ) . ';',
+				'wppicGithubInfoCardLazyLoad.cardAttributes[' . wp_json_encode( $attributes['uniqueid'] ) . '] = ' . wp_json_encode( $attributes ) . ';',
 				'after',
 			);
 			ob_start();
+			$card_color_style = self::github_card_color_style( $attributes );
 			?>
-			<div class="<?php echo esc_attr( implode( ' ', $wrapper_classes ) ); ?>" id="<?php echo esc_attr( $attributes['uniqueid'] ); ?>" data-token="<?php echo esc_attr( $token ); ?>" data-username="<?php echo esc_attr( strtolower( $attributes['username'] ) ); ?>" data-repo="<?php echo esc_attr( strtolower( $attributes['repo'] ) ); ?>" data-is-github-card-loading="true">
+			<div class="<?php echo esc_attr( implode( ' ', $wrapper_classes ) ); ?>" id="<?php echo esc_attr( $attributes['uniqueid'] ); ?>"<?php echo '' !== $card_color_style ? ' style="' . esc_attr( $card_color_style ) . '"' : ''; ?> data-token="<?php echo esc_attr( $token ); ?>" data-username="<?php echo esc_attr( strtolower( $attributes['username'] ) ); ?>" data-repo="<?php echo esc_attr( strtolower( $attributes['repo'] ) ); ?>" data-is-github-card-loading="true">
+				<?php
+				$placeholder_is_custom = 'is-style-wppic-github-custom' === $attributes['class'] || ( 'custom' === $attributes['style'] && 0 === $attributes['numchildren'] );
+				if ( $placeholder_is_custom && ( 0 === $attributes['numchildren'] || $card_has_own_style ) ) {
+					?>
+					<style>
+						#<?php echo esc_attr( $attributes['uniqueid'] ); ?> {
+							--wppic-github-background-color: <?php echo esc_attr( $attributes['backgroundcolor'] ); ?>;
+							--wppic-github-text-color: <?php echo esc_attr( $attributes['textcolor'] ); ?>;
+							--wppic-github-icon-color: <?php echo esc_attr( $attributes['iconcolor'] ); ?>;
+							--wppic-github-icon-color-hover: <?php echo esc_attr( $attributes['iconcolorhover'] ); ?>;
+							--wppic-github-border: <?php echo esc_attr( $attributes['bordercolor'] ); ?>;
+							--wppic-github-language-bg: <?php echo esc_attr( $attributes['languagebgcolor'] ); ?>;
+							--wppic-github-language-color: <?php echo esc_attr( $attributes['languagetextcolor'] ); ?>;
+							--wppic-github-sponsors-color: <?php echo esc_attr( $attributes['sponsorscolor'] ); ?>;
+							--wppic-github-button-bg: <?php echo esc_attr( $attributes['buttonbgcolor'] ); ?>;
+							--wppic-github-button-bg-hover: <?php echo esc_attr( $attributes['buttonbgcolorhover'] ); ?>;
+							--wppic-github-button-text-color: <?php echo esc_attr( $attributes['buttontextcolor'] ); ?>;
+							--wppic-github-button-text-color-hover: <?php echo esc_attr( $attributes['buttontextcolorhover'] ); ?>;
+						}
+					</style>
+					<?php
+				}
+				?>
 				<div class="wppic-github-info-card-wrapper">
 					<div class="wppic-github-info-card-loading" >
 					<article class="github-skeleton-card" aria-busy="true" aria-label="Loading repository card">
@@ -3116,11 +3206,12 @@ class Shortcodes {
 		}
 
 		// Get wrapper classes.
-		$wrapper_classes = array(
+		$wrapper_classes    = array(
 			'wppic-github-info-card',
 			'layout-' . $attributes['layout'],
 			'cols-' . ( $attributes['numchildren'] > 1 ? $attributes['cols'] : 1 ),
 		);
+		$card_has_own_style = is_string( $attributes['class'] ) && 0 === strpos( $attributes['class'], 'is-style-wppic-github-' );
 		if ( 0 === $attributes['numchildren'] ) {
 			$wrapper_classes[] = 'wppic-margin-spacing-' . $attributes['marginspacing'];
 			$wrapper_classes[] = 'wppic-margin-spacing-target-' . $attributes['marginspacingtarget'];
@@ -3128,9 +3219,13 @@ class Shortcodes {
 			$wrapper_classes[] = 'is-style-wppic-github-' . $attributes['style'];
 			$wrapper_classes[] = 'align' . ( ! is_wp_error( $attributes['align'] ) && ! empty( $attributes['align'] ) ? $attributes['align'] : 'center' );
 			$wrapper_classes[] = 'horizontal-align-' . ( ! is_wp_error( $attributes['horizontalalign'] ) && ! empty( $attributes['horizontalalign'] ) ? $attributes['horizontalalign'] : 'center' );
+		} elseif ( $card_has_own_style ) {
+			$wrapper_classes[] = $attributes['class'];
 		}
 
-		if ( ( 'is-style-wppic-github-custom' === $attributes['class'] || 'custom' === $attributes['style'] ) && 0 === $attributes['numchildren'] ) {
+		$card_is_custom   = self::github_card_uses_custom_colors( $attributes );
+		$card_color_style = self::github_card_color_style( $attributes );
+		if ( '' !== $card_color_style ) {
 			?>
 			<style>
 				#<?php echo esc_attr( $attributes['uniqueid'] ); ?> {
@@ -3151,7 +3246,7 @@ class Shortcodes {
 			<?php
 		}
 		?>
-		<div class="<?php echo esc_attr( implode( ' ', $wrapper_classes ) ); ?>" id="<?php echo esc_attr( $attributes['uniqueid'] ); ?>">
+		<div class="<?php echo esc_attr( implode( ' ', $wrapper_classes ) ); ?>" id="<?php echo esc_attr( $attributes['uniqueid'] ); ?>"<?php echo '' !== $card_color_style ? ' style="' . esc_attr( $card_color_style ) . '"' : ''; ?>>
 			<div class="wppic-github-info-card-wrapper">
 			<?php
 			if ( (bool) $attributes['showtopbar'] ) :
