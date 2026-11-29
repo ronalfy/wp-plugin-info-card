@@ -481,6 +481,11 @@ html {
 		}
 	}
 
+	// The icon sits on the left. Match the right inset to that left inset (12px padding + 8px icon margin).
+	&.wppic-btn-cache.has-icon-right {
+		padding-right: 20px;
+	}
+
 	&.btn-large {
 		padding: 20px 24px;
 		font-size: 18px;

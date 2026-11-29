@@ -4,11 +4,12 @@ import { useForm, Controller, useWatch } from 'react-hook-form';
 import { Link } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { ToggleControl, Button, Spinner, TextControl } from '@wordpress/components';
-import { Cog, BookText, ExternalLink, TriangleAlert } from 'lucide-react';
+import { Cog, BookText, ExternalLink, TriangleAlert, DatabaseZap, Star } from 'lucide-react';
 import { GitHubIcon } from '../../../blocks/components/GitHubIcons';
 import SendCommand from '../../utils/SendCommand';
 import SnackStatus from '../../components/SnackStatus';
 import Notice from '../../components/Notice';
+import CacheButton from '../../components/CacheButton';
 
 const GitHubInfoCards = () => {
 	const [ advancedOptions, setAdvancedOptions ] = useState( null );
@@ -20,6 +21,7 @@ const GitHubInfoCards = () => {
 	const [ rateLimit, setRateLimit ] = useState( null );
 	const [ rateRemaining, setRateRemaining ] = useState( null );
 	const [ rateReset, setRateReset ] = useState( null );
+	const [ reviewNagDismissed, setReviewNagDismissed ] = useState( Boolean( wppicAdminGitHubInfoCards.reviewNagDismissed ) );
 
 	const [ snackbarOptions, setSnackbarOptions ] = useState( {
 		isVisible: false,
@@ -41,6 +43,7 @@ const GitHubInfoCards = () => {
 		defaultValues: {
 			enable_github_info_cards: true,
 			github_info_cards_token: '',
+			github_info_cards_cache_expiration: 720,
 			nonce: wppicAdminGitHubInfoCards.saveAdvancedNonce,
 		},
 	} );
@@ -56,9 +59,11 @@ const GitHubInfoCards = () => {
 		const hasToken = ( data.github_info_cards_token || '' ).length > 0;
 		const rateResetValue = data.github_info_cards_rate_reset ? String( data.github_info_cards_rate_reset ) : '';
 		const cardsEnabled = !! data.enable_github_info_cards;
+		const cacheExpiration = parseInt( data.github_info_cards_cache_expiration, 10 );
 		reset( {
 			enable_github_info_cards: cardsEnabled,
 			github_info_cards_token: data.github_info_cards_token,
+			github_info_cards_cache_expiration: cacheExpiration >= 1 ? cacheExpiration : 720,
 		} );
 		if ( cardsEnabled && hasToken && rateResetValue.length > 0 ) {
 			setApiValid( true );
@@ -115,6 +120,7 @@ const GitHubInfoCards = () => {
 				nonce: wppicAdminGitHubInfoCards.saveNonce,
 				enable_github_info_cards: formData.enable_github_info_cards,
 				github_info_cards_token: tokenValue,
+				github_info_cards_cache_expiration: formData.github_info_cards_cache_expiration,
 			} );
 
 			const { success, data } = response.data;
@@ -253,6 +259,22 @@ const GitHubInfoCards = () => {
 											field.onChange( e );
 											clearErrors( 'github_info_cards_token' );
 										} }
+									/>
+								) }
+							/>
+						</div>
+						<div className="wppic-admin-row">
+							<Controller
+								control={ control }
+								name="github_info_cards_cache_expiration"
+								render={ ( { field } ) => (
+									<TextControl
+										{ ...field }
+										type="number"
+										min={ 1 }
+										label={ __( 'Cache Expiration', 'wp-plugin-info-card' ) }
+										className="wppic-admin-input"
+										help={ __( 'Minutes before GitHub repository data is fetched again. The default is 720 (12 hours). Plugin and theme cards are unchanged.', 'wp-plugin-info-card' ) }
 									/>
 								) }
 							/>
@@ -406,6 +428,56 @@ const GitHubInfoCards = () => {
 							{ __( 'View Cards Documentation', 'wp-plugin-info-card' ) }
 						</Button>
 					</div>
+					<div className="wppic-admin-panel-sidebar-card">
+						<h3>
+							<DatabaseZap />
+							{ __( 'GitHub Cache', 'wp-plugin-info-card' ) }
+						</h3>
+						<p>
+							{ __( 'Clears cached GitHub repository data only.', 'wp-plugin-info-card' ) }
+						</p>
+						<CacheButton
+							nonce={ wppicAdminGitHubInfoCards.clearCacheNonce }
+							action="wppic_clear_github_cache"
+						/>
+					</div>
+					{ ! reviewNagDismissed && (
+						<div className="wppic-admin-panel-sidebar-card wppic-admin-review-nag">
+							<h3>
+								<Star size={ 24 } />
+								{ __( 'Enjoying the plugin?', 'wp-plugin-info-card' ) }
+							</h3>
+							<p>
+								{ __(
+									'If this plugin has been useful, please consider leaving a 5-star review on WordPress.org. It helps others find the plugin and means a lot.',
+									'wp-plugin-info-card',
+								) }
+							</p>
+							<Button
+								variant="primary"
+								href={ wppicAdminGitHubInfoCards.reviewUrl }
+								className="wppic-btn wppic-btn-alt has-icon-right btn-full-width"
+								icon={ () => <ExternalLink /> }
+								iconPosition="right"
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								{ __( 'Leave a Review', 'wp-plugin-info-card' ) }
+							</Button>
+							<Button
+								variant="tertiary"
+								className="wppic-admin-review-nag-dismiss"
+								onClick={ () => {
+									setReviewNagDismissed( true );
+									SendCommand( 'wppic_dismiss_review_nag', {
+										nonce: wppicAdminGitHubInfoCards.dismissReviewNagNonce,
+									} );
+								} }
+							>
+								{ __( 'Dismiss', 'wp-plugin-info-card' ) }
+							</Button>
+						</div>
+					) }
 				</div>
 			</div>
 			<SnackStatus snackbarOptions={ snackbarOptions } onTimeout={ () => {

@@ -31,6 +31,7 @@ class GitHub_Info_Cards {
 		add_action( 'wp_ajax_wppic_get_github_info_cards_options', array( $this, 'ajax_get_options' ) );
 		add_action( 'wp_ajax_wppic_authenticate_with_github', array( $this, 'ajax_authenticate_with_github' ) );
 		add_action( 'wp_ajax_wppic_revoke_github_token', array( $this, 'ajax_revoke_github_token' ) );
+		add_action( 'wp_ajax_wppic_clear_github_cache', array( $this, 'ajax_clear_github_cache' ) );
 	}
 
 	/**
@@ -55,9 +56,13 @@ class GitHub_Info_Cards {
 			'wppic-admin-github-info-cards',
 			'wppicAdminGitHubInfoCards',
 			array(
-				'getNonce'    => wp_create_nonce( 'wppic-admin-github-info-cards-retrieve-options' ),
-				'saveNonce'   => wp_create_nonce( 'wppic-admin-github-info-cards-authenticate-with-github' ),
-				'revokeNonce' => wp_create_nonce( 'wppic-admin-github-info-cards-revoke-token' ),
+				'getNonce'              => wp_create_nonce( 'wppic-admin-github-info-cards-retrieve-options' ),
+				'saveNonce'             => wp_create_nonce( 'wppic-admin-github-info-cards-authenticate-with-github' ),
+				'revokeNonce'           => wp_create_nonce( 'wppic-admin-github-info-cards-revoke-token' ),
+				'clearCacheNonce'       => wp_create_nonce( 'wppic-clear-github-cache' ),
+				'dismissReviewNagNonce' => wp_create_nonce( 'wppic-dismiss-review-nag' ),
+				'reviewUrl'             => esc_url_raw( Functions::get_plugin_ratings_uri() . '#new-post' ),
+				'reviewNagDismissed'    => (bool) get_user_meta( get_current_user_id(), 'wppic_review_nag_dismissed', true ),
 			)
 		);
 
@@ -99,9 +104,14 @@ class GitHub_Info_Cards {
 
 		$enable_github_info_cards = (bool) filter_input( INPUT_POST, 'enable_github_info_cards', FILTER_VALIDATE_BOOLEAN );
 		$github_info_cards_token  = sanitize_text_field( filter_input( INPUT_POST, 'github_info_cards_token', FILTER_DEFAULT ) );
+		$cache_expiration         = absint( filter_input( INPUT_POST, 'github_info_cards_cache_expiration', FILTER_DEFAULT ) );
+		if ( $cache_expiration < 1 ) {
+			$cache_expiration = 720;
+		}
 
-		$options                             = Options::get_options( false, true );
-		$options['enable_github_info_cards'] = $enable_github_info_cards;
+		$options                                       = Options::get_options( false, true );
+		$options['enable_github_info_cards']           = $enable_github_info_cards;
+		$options['github_info_cards_cache_expiration'] = $cache_expiration;
 
 		// Disabling must not depend on GitHub being reachable.
 		if ( ! $enable_github_info_cards ) {
@@ -151,6 +161,34 @@ class GitHub_Info_Cards {
 	}
 
 	/**
+	 * Clear cached GitHub repository data.
+	 *
+	 * Plugin, theme, and author caches are left in place.
+	 */
+	public function ajax_clear_github_cache() {
+		$nonce = sanitize_text_field( filter_input( INPUT_POST, 'nonce', FILTER_DEFAULT ) );
+		if ( ! wp_verify_nonce( $nonce, 'wppic-clear-github-cache' ) || ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error(
+				array(
+					'message'     => __( 'Could not verify nonce.', 'wp-plugin-info-card' ),
+					'type'        => 'error',
+					'dismissable' => true,
+				)
+			);
+		}
+
+		wppic_delete_github_transients();
+
+		wp_send_json_success(
+			array(
+				'message'     => __( 'GitHub cache cleared.', 'wp-plugin-info-card' ),
+				'type'        => 'success',
+				'dismissable' => true,
+			)
+		);
+	}
+
+	/**
 	 * Get the sanitized options.
 	 *
 	 * @return array The sanitized options.
@@ -192,7 +230,8 @@ class GitHub_Info_Cards {
 		if ( ! empty( $options['github_info_cards_rate_reset'] ) ) {
 			$options['github_info_cards_rate_reset'] = gmdate( 'Y-m-d H:i:s', $options['github_info_cards_rate_reset'] );
 		}
-		$options = Functions::sanitize_array_recursive( $options );
+		$options['github_info_cards_cache_expiration'] = Options::get_github_cache_expiration();
+		$options                                       = Functions::sanitize_array_recursive( $options );
 		return $options;
 	}
 	/**

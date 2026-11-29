@@ -163,6 +163,7 @@ class Options {
 			'github_info_cards_rate_limit'              => 0,
 			'github_info_cards_rate_remaining'          => 0,
 			'github_info_cards_rate_reset'              => 0,
+			'github_info_cards_cache_expiration'        => 720,
 		);
 		return $defaults;
 	}
@@ -188,5 +189,21 @@ class Options {
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * GitHub repository cache lifetime in minutes.
+	 *
+	 * The API parser treats 0 and an empty value as 720, so this never returns those.
+	 *
+	 * @return int Minutes.
+	 */
+	public static function get_github_cache_expiration() {
+		$options = self::get_options();
+		$minutes = isset( $options['github_info_cards_cache_expiration'] ) ? absint( $options['github_info_cards_cache_expiration'] ) : 0;
+		if ( $minutes < 1 ) {
+			return 720;
+		}
+		return $minutes;
 	}
 }

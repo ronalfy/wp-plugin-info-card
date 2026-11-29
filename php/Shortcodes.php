@@ -641,7 +641,7 @@ class Shortcodes {
 			wp_send_json_error( array( 'message' => 'Invalid username or repo.' ) );
 		}
 
-		$github_data = wppic_api_parser( 'github', $username . '/' . $repo, 720, '', false, $force );
+		$github_data = wppic_api_parser( 'github', $username . '/' . $repo, Options::get_github_cache_expiration(), '', false, $force );
 
 		if ( empty( $github_data ) ) {
 			wp_send_json_error( array( 'message' => 'No data found.' ) );
@@ -3567,7 +3567,7 @@ class Shortcodes {
 		}
 
 		// Ignore any client force flag. Public hydration may only read the normal cache.
-		$github_data = wppic_api_parser( 'github', $username . '/' . $repo, 720, '', false, false );
+		$github_data = wppic_api_parser( 'github', $username . '/' . $repo, Options::get_github_cache_expiration(), '', false, false );
 		if ( empty( $github_data ) ) {
 			return new \WP_Error(
 				'wppic_github_not_found',
