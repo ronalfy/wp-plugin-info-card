@@ -625,6 +625,17 @@
 	text-decoration: none;
 }
 
+.entry-content .wppic-github-button.button-reset,
+.entry-content .wppic-github-button.button-reset:hover,
+.wppic-github-button.button-reset,
+.wppic-github-button.button-reset:hover,
+.wppic-github-button.components-button.button-reset,
+.wppic-github-button.components-button.button-reset:hover {
+	font-size: 16px;
+	font-weight: 700;
+	line-height: 1.4;
+}
+
 
 .wppic-margin-spacing-compact {
 	margin-top: 16px;
