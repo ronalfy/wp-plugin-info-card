@@ -392,6 +392,10 @@ class Shortcodes {
 								'type'              => 'string',
 								'sanitize_callback' => 'esc_url_raw',
 							),
+							'avatarsource'            => array(
+								'type'              => 'string',
+								'sanitize_callback' => 'sanitize_text_field',
+							),
 							'backgroundcolor'         => array(
 								'type'              => 'string',
 								'sanitize_callback' => 'sanitize_text_field',
@@ -2770,6 +2774,7 @@ class Shortcodes {
 			'overridebuttonurl'       => '',
 			'buttontype'              => 'github',
 			'avatarimageurl'          => '',
+			'avatarsource'            => '',
 		);
 
 		$attributes = shortcode_atts( $defaults_attributes, $attributes, 'github-info-card' );
@@ -2825,6 +2830,11 @@ class Shortcodes {
 		$attributes['overridebuttonurl']                 = Functions::sanitize_attribute( $attributes, 'overridebuttonurl', 'url' );
 		$attributes['buttontype']                        = Functions::sanitize_attribute( $attributes, 'buttontype', 'string' );
 		$attributes['avatarimageurl']                    = Functions::sanitize_attribute( $attributes, 'avatarimageurl', 'url' );
+		$attributes['avatarsource']                      = Functions::sanitize_attribute( $attributes, 'avatarsource', 'string' );
+		$allowed_avatar_sources                          = array( '', 'default', 'custom', 'github' );
+		if ( is_wp_error( $attributes['avatarsource'] ) || ! in_array( $attributes['avatarsource'], $allowed_avatar_sources, true ) ) {
+			$attributes['avatarsource'] = '';
+		}
 
 		// Skip enqueueing the lazy load script if we're in the REST API.
 		if ( ! defined( 'WPPIC_REST_REQUEST' ) ) {
@@ -3060,19 +3070,26 @@ class Shortcodes {
 		}
 
 		// Get avatar image.
+		// Empty source plus a saved upload is a card from before the source control existed.
 		$default_github_avatar = Functions::get_default_github_avatar_url();
-		$has_avatar_image      = false;
-		$avatar_image          = Functions::sanitize_attribute( $asset_data, 'avatar', 'url' );
-		$avatar_image_override = Functions::sanitize_attribute( $attributes, 'avatarimageurl', 'url' );
-		if ( ! is_wp_error( $avatar_image_override ) && ! empty( $avatar_image_override ) ) {
-			$avatar_image     = $avatar_image_override;
-			$has_avatar_image = true;
-		} elseif ( ! is_wp_error( $avatar_image ) && ! empty( $avatar_image ) ) {
-			$has_avatar_image = true;
+		$avatar_source         = $attributes['avatarsource'];
+		$author_avatar         = Functions::sanitize_attribute( $asset_data, 'avatar', 'url' );
+		$avatar_image_override = $attributes['avatarimageurl'];
+		if ( is_wp_error( $author_avatar ) ) {
+			$author_avatar = '';
 		}
-		if ( ! $has_avatar_image ) {
-			$has_avatar_image = true;
-			$avatar_image     = $default_github_avatar;
+		if ( is_wp_error( $avatar_image_override ) ) {
+			$avatar_image_override = '';
+		}
+		$use_github_icon = ( 'github' === $avatar_source );
+		$use_custom      = ( 'custom' === $avatar_source ) || ( '' === $avatar_source && ! empty( $avatar_image_override ) );
+		$avatar_image    = $default_github_avatar;
+		if ( ! $use_github_icon ) {
+			if ( $use_custom && ! empty( $avatar_image_override ) ) {
+				$avatar_image = $avatar_image_override;
+			} elseif ( ! empty( $author_avatar ) ) {
+				$avatar_image = $author_avatar;
+			}
 		}
 
 		// Get org name.
@@ -3323,18 +3340,30 @@ class Shortcodes {
 			endif;
 			?>
 			<div class="wppic-github-info-card-author-section">
-				<div class="wppic-github-info-card-author-section-avatar">
-					<a href="<?php echo esc_url( $github_url ); ?>" title="<?php echo esc_attr( $repo_full_name ); ?>">
-						<img
-							class="wppic-github-info-card-avatar-img"
-							src="<?php echo esc_url( $avatar_image ); ?>"
-							alt="<?php echo esc_attr( $repo_full_name ); ?>"
-							loading="lazy"
-							decoding="async"
-							<?php if ( $avatar_image !== $default_github_avatar ) : ?>
-							data-wppic-avatar-fallback="<?php echo esc_url( $default_github_avatar ); ?>"
-							<?php endif; ?>
-						/>
+				<div class="<?php echo esc_attr( 'wppic-github-info-card-author-section-avatar' . ( $use_github_icon ? ' is-avatar-github-icon' : '' ) ); ?>">
+					<a href="<?php echo esc_url( $github_url ); ?>" title="<?php echo esc_attr( $repo_full_name ); ?>"
+						<?php
+						if ( $use_github_icon ) {
+							printf( ' aria-label="%s"', esc_attr( $repo_full_name ) );
+						}
+						?>
+					>
+						<?php if ( $use_github_icon ) : ?>
+							<svg class="wppic-github-info-card-avatar-icon" width="72" height="72" viewBox="0 0 640 640" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+								<use xlink:href="#fa-icon-github" />
+							</svg>
+						<?php else : ?>
+							<img
+								class="wppic-github-info-card-avatar-img"
+								src="<?php echo esc_url( $avatar_image ); ?>"
+								alt="<?php echo esc_attr( $repo_full_name ); ?>"
+								loading="lazy"
+								decoding="async"
+								<?php if ( $avatar_image !== $default_github_avatar ) : ?>
+								data-wppic-avatar-fallback="<?php echo esc_url( $default_github_avatar ); ?>"
+								<?php endif; ?>
+							/>
+						<?php endif; ?>
 					</a>
 				</div>
 				<div class="wppic-github-info-card-author-section-info">

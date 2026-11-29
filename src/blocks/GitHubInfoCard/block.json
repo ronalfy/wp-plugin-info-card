@@ -87,6 +87,10 @@
 			"type": "string",
 			"default": ""
 		},
+		"avatarSource": {
+			"type": "string",
+			"default": ""
+		},
 		"backgroundColor": {
 			"type": "string",
 			"default": "#fff"

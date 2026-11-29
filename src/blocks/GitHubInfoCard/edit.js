@@ -106,8 +106,26 @@ const GitHubInfoCard = ( props ) => {
 		overrideButtonUrl,
 		avatarImageId,
 		avatarImageUrl,
+		avatarSource,
 		versionOverride,
 	} = attributes;
+
+	/**
+	 * Which avatar the card should show.
+	 *
+	 * An empty source with a saved upload is a card from before this control existed.
+	 *
+	 * @return {string} default, custom, or github.
+	 */
+	const getAvatarSource = () => {
+		if ( 'github' === avatarSource || 'custom' === avatarSource ) {
+			return avatarSource;
+		}
+		if ( ! avatarSource && avatarImageUrl ) {
+			return 'custom';
+		}
+		return 'default';
+	};
 
 	const [ data, setData ] = useState( assetData );
 	const [ noData, setNoData ] = useState( false );
@@ -118,7 +136,7 @@ const GitHubInfoCard = ( props ) => {
 	const [ mainButton, setMainButton ] = useState( null );
 
 	const resolveAvatarImage = () => {
-		if ( avatarImageId ) {
+		if ( 'custom' === getAvatarSource() && avatarImageUrl ) {
 			return avatarImageUrl;
 		}
 		if ( ! assetData?.avatar ) {
@@ -131,7 +149,7 @@ const GitHubInfoCard = ( props ) => {
 
 	useEffect( () => {
 		setAvatarSrc( resolveAvatarImage() );
-	}, [ assetData?.avatar, avatarImageUrl, avatarImageId ] );
+	}, [ assetData?.avatar, avatarImageUrl, avatarImageId, avatarSource ] );
 
 	useEffect( () => {
 		const parentClientId = select( 'core/block-editor' ).getBlockRootClientId( clientId );
@@ -372,50 +390,63 @@ const GitHubInfoCard = ( props ) => {
 						onChange={ ( value ) => setAttributes( { versionOverride: value } ) }
 						help={ __( 'Override the version of the repo.', 'wp-plugin-info-card' ) }
 					/>
-					<div className="wppic-avatar-image-container">
-						{
-							( avatarImageUrl ) && (
-								<>
-									<Button
-										variant="secondary"
-										isDestructive={ true }
-										icon="trash"
-										label={ __( 'Remove Avatar Image', 'wp-plugin-info-card' ) }
-										onClick={ () => {
-											setAttributes( { avatarImageId: 0, avatarImageUrl: '' } );
-										} }
-									>
-										{ __( 'Remove Custom Avatar', 'wp-plugin-info-card' ) }
-									</Button>
-								</>
-							)
-						}
-						{
-							( ! avatarImageId && ! avatarImageUrl ) && (
-								<>
-									<Button
-										variant="secondary"
-										label={ __( 'Override Avatar Image', 'wp-plugin-info-card' ) }
-										help={ __( 'Upload an avatar image for the card. Recommended size is 500x500.', 'wp-plugin-info-card' ) }
-										onClick={ () => {
-											openMediaUploader( {
-												attachmentId: avatarImageId,
-												title: __( 'Avatar Image', 'wp-plugin-info-card' ),
-												buttonLabel: __( 'Upload Avatar Image', 'wp-plugin-info-card' ),
-												suggestedWidth: '500',
-												suggestedHeight: '500',
-												aspectRatio: '1:1',
-											}, ( media ) => {
-												setAttributes( { avatarImageId: media.id, avatarImageUrl: media.url } );
-											} );
-										} }
-									>
-										{ __( 'Upload Custom Avatar', 'wp-plugin-info-card' ) }
-									</Button>
-								</>
-							)
-						}
-					</div>
+					<SelectControl
+						label={ __( 'Avatar', 'wp-plugin-info-card' ) }
+						value={ getAvatarSource() }
+						onChange={ ( value ) => setAttributes( { avatarSource: value } ) }
+						options={ [
+							{ label: __( 'Default', 'wp-plugin-info-card' ), value: 'default' },
+							{ label: __( 'Custom image', 'wp-plugin-info-card' ), value: 'custom' },
+							{ label: __( 'GitHub icon', 'wp-plugin-info-card' ), value: 'github' },
+						] }
+						help={ __( 'Default uses the GitHub author photo. Custom image lets you upload a replacement. GitHub icon uses the GitHub logo.', 'wp-plugin-info-card' ) }
+					/>
+					{ 'custom' === getAvatarSource() && (
+						<div className="wppic-avatar-image-container">
+							{
+								( avatarImageUrl ) && (
+									<>
+										<Button
+											variant="secondary"
+											isDestructive={ true }
+											icon="trash"
+											label={ __( 'Remove Avatar Image', 'wp-plugin-info-card' ) }
+											onClick={ () => {
+												setAttributes( { avatarImageId: 0, avatarImageUrl: '' } );
+											} }
+										>
+											{ __( 'Remove Custom Avatar', 'wp-plugin-info-card' ) }
+										</Button>
+									</>
+								)
+							}
+							{
+								( ! avatarImageId && ! avatarImageUrl ) && (
+									<>
+										<Button
+											variant="secondary"
+											label={ __( 'Override Avatar Image', 'wp-plugin-info-card' ) }
+											help={ __( 'Upload an avatar image for the card. Recommended size is 500x500.', 'wp-plugin-info-card' ) }
+											onClick={ () => {
+												openMediaUploader( {
+													attachmentId: avatarImageId,
+													title: __( 'Avatar Image', 'wp-plugin-info-card' ),
+													buttonLabel: __( 'Upload Avatar Image', 'wp-plugin-info-card' ),
+													suggestedWidth: '500',
+													suggestedHeight: '500',
+													aspectRatio: '1:1',
+												}, ( media ) => {
+													setAttributes( { avatarImageId: media.id, avatarImageUrl: media.url } );
+												} );
+											} }
+										>
+											{ __( 'Upload Custom Avatar', 'wp-plugin-info-card' ) }
+										</Button>
+									</>
+								)
+							}
+						</div>
+					) }
 				</PanelBody>
 				<PanelBody
 					title={ __( 'Button', 'wp-plugin-info-card' ) }
@@ -1012,14 +1043,26 @@ const GitHubInfoCard = ( props ) => {
 								</>
 							) }
 							<div className="wppic-github-info-card-author-section">
-								<div className="wppic-github-info-card-author-section-avatar">
-									<img
-										src={ avatarSrc }
-										alt={ escapeHTML( assetData.full_name ) }
-										loading="lazy"
-										decoding="async"
-										onError={ () => setAvatarSrc( wppic.default_github_avatar ) }
-									/>
+								<div className={ classnames( 'wppic-github-info-card-author-section-avatar', {
+									'is-avatar-github-icon': 'github' === getAvatarSource(),
+								} ) }>
+									{ 'github' === getAvatarSource() ? (
+										<GitHubIcon
+											className="wppic-github-info-card-avatar-icon"
+											width={ 72 }
+											height={ 72 }
+											aria-hidden="true"
+											focusable="false"
+										/>
+									) : (
+										<img
+											src={ avatarSrc }
+											alt={ escapeHTML( assetData.full_name ) }
+											loading="lazy"
+											decoding="async"
+											onError={ () => setAvatarSrc( wppic.default_github_avatar ) }
+										/>
+									) }
 								</div>
 								<div className="wppic-github-info-card-author-section-info">
 									<div className="wppic-github-info-card-author-section-name">

@@ -366,6 +366,24 @@
 		height: 100%;
 		object-fit: cover;
 	}
+
+	&.is-avatar-github-icon {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: var(--wppic-github-icon-color);
+
+		a {
+			display: flex;
+			color: inherit;
+			line-height: 0;
+		}
+
+		svg {
+			width: 72px;
+			height: 72px;
+		}
+	}
 }
 
 .wppic-github-info-card-author-section-info {
