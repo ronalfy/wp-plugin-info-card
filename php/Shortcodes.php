@@ -2060,6 +2060,18 @@ class Shortcodes {
 		// Global var to enqueue scripts + ajax param if is set to yes.
 		add_filter( 'wppic_allow_scripts', '__return_true' );
 
+		// Ratings and stats links. Directory plugins use WordPress.org. Custom plugins and EDD downloads use their own URLs.
+		$reviews_url = sprintf( 'https://wordpress.org/support/plugin/%s/reviews/', $asset_data['slug'] );
+		if ( ! empty( $asset_data['reviews_url'] ) ) {
+			$reviews_url = $asset_data['reviews_url'];
+		}
+
+		$stats_url        = sprintf( 'https://wordpress.org/plugins/%s/advanced/', $asset_data['slug'] );
+		$is_custom_or_edd = ! empty( $asset_data['is_custom_plugin'] ) || ! empty( $asset_data['is_edd'] );
+		if ( $is_custom_or_edd && ! empty( $asset_data['download_link'] ) ) {
+			$stats_url = $asset_data['download_link'];
+		}
+
 		// Begin the output.
 		ob_start();
 		?>
@@ -2092,7 +2104,7 @@ class Shortcodes {
 												</a>
 											</li>
 											<li class="wppic-meatball-menu-item" data-comment-action="approve">
-												<a href="<?php echo esc_url( sprintf( 'https://wordpress.org/support/plugin/%s/reviews/', $asset_data['slug'] ) ); ?>" class="button-reset">
+												<a href="<?php echo esc_url( $reviews_url ); ?>" class="button-reset">
 													<span class="wppic-meatball-menu-icon">
 														<svg width="24" height="24"><use xlink:href="#wppic-icon-star"></use></svg>
 													</span>
@@ -2102,7 +2114,7 @@ class Shortcodes {
 												</a>
 											</li>
 											<li class="wppic-meatball-menu-item">
-												<a href="<?php echo esc_url( sprintf( 'https://wordpress.org/plugins/%s/advanced/', $asset_data['slug'] ) ); ?>" class="button-reset">
+												<a href="<?php echo esc_url( $stats_url ); ?>" class="button-reset">
 													<span class="wppic-meatball-menu-icon">
 														<svg width="24" height="24"><use xlink:href="#wppic-icon-line-chart"></use></svg>
 													</span>
@@ -2256,7 +2268,7 @@ class Shortcodes {
 									<svg width="24" height="24"><use xlink:href="#wppic-icon-download-cloud"></use></svg>
 								</div>
 								<div class="wp-pic-plugin-screenshots-meta-item-label">
-								<a href="<?php echo esc_url( sprintf( 'https://wordpress.org/plugins/%s/advanced/', $asset_data['slug'] ) ); ?>"><?php echo esc_html( $active_installs_text ); ?></a>
+								<a href="<?php echo esc_url( $stats_url ); ?>"><?php echo esc_html( $active_installs_text ); ?></a>
 								</div>
 							</div>
 							<?php endif; ?>
@@ -3188,8 +3200,19 @@ class Shortcodes {
 				$button_text = __( 'Sponsor', 'wp-plugin-info-card' );
 				break;
 			case 'download':
+			case 'download_version':
 				$button_url  = $latest_release_url;
 				$button_text = __( 'Download', 'wp-plugin-info-card' );
+				if ( 'download_version' === $button_type && '' !== $latest_release_tag_name ) {
+					$release_version = $latest_release_tag_name;
+					if ( preg_match( '/^v/i', $release_version ) ) {
+						$release_version = substr( $release_version, 1 );
+					}
+					if ( '' !== $release_version ) {
+						/* translators: %s is the release version without a leading v. */
+						$button_text = sprintf( __( 'Download v%s', 'wp-plugin-info-card' ), $release_version );
+					}
+				}
 				break;
 			case 'star':
 				$button_url  = $stargazers_count_url;

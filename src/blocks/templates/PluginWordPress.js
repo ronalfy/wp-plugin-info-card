@@ -91,13 +91,14 @@ const PluginWordPress = ( props ) => {
 										rating={
 											( props.data.rating / 100 ) * 5
 										}
-										starRatedColor="orange"
-										starDimension="20px"
-										starSpacing="0"
+										starRatedColor="#dba617"
+										starEmptyColor="#dcdcde"
+										starDimension="18px"
+										starSpacing="2px"
 										numberOfStars={ 5 }
 										name=""
 									/>
-									&nbsp; ({ props.data.num_ratings })
+									({ props.data.num_ratings })
 								</span>
 							</div>
 							<div className="wp-pic-column-updated">

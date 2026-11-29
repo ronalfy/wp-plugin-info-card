@@ -19,7 +19,7 @@ import { select, dispatch, useSelect, useDispatch } from '@wordpress/data';
 import { blockStore } from '../store';
 import useMediaUploader from '../hooks/useMediaUploader';
 
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import {
 	PanelBody,
@@ -475,6 +475,7 @@ const GitHubInfoCard = ( props ) => {
 									{ label: __( 'View Website', 'wp-plugin-info-card' ), value: 'website' },
 									{ label: __( 'Sponsor', 'wp-plugin-info-card' ), value: 'sponsor' },
 									{ label: __( 'Download', 'wp-plugin-info-card' ), value: 'download' },
+									{ label: __( 'Download + Version', 'wp-plugin-info-card' ), value: 'download_version' },
 									{ label: __( 'Star', 'wp-plugin-info-card' ), value: 'star' },
 									{ label: __( 'Custom', 'wp-plugin-info-card' ), value: 'custom' },
 								] }
@@ -685,6 +686,23 @@ const GitHubInfoCard = ( props ) => {
 			case 'download':
 				buttonText = __( 'Download', 'wp-plugin-info-card' );
 				break;
+			case 'download_version': {
+				const releaseTag = assetData?.latest_release_tag_name
+					? ( versionOverride || assetData.latest_release_tag_name )
+					: '';
+				let releaseVersion = String( releaseTag );
+				if ( /^v/i.test( releaseVersion ) ) {
+					releaseVersion = releaseVersion.slice( 1 );
+				}
+				buttonText = releaseVersion
+					? sprintf(
+						/* translators: %s is the release version without a leading v. */
+						__( 'Download v%s', 'wp-plugin-info-card' ),
+						releaseVersion,
+					)
+					: __( 'Download', 'wp-plugin-info-card' );
+				break;
+			}
 			case 'star':
 				buttonText = __( 'Star', 'wp-plugin-info-card' );
 				break;

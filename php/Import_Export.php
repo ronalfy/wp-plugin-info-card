@@ -349,8 +349,10 @@ class Import_Export {
 		$existing_data['url'] = esc_url_raw( $custom_plugin_data['url'] );
 
 		// Set last updated and mk.
-		$existing_data['last_updated']    = esc_attr( gmdate( 'Y-m-d', strtotime( $custom_plugin_data['lastUpdated'] ) ) );
-		$existing_data['last_updated_mk'] = esc_attr( gmdate( 'Y-m-d', strtotime( $custom_plugin_data['lastUpdated'] ) ) );
+		$last_updated_timestamp                   = strtotime( $custom_plugin_data['lastUpdated'] );
+		$existing_data['last_updated']            = esc_attr( gmdate( 'Y-m-d', $last_updated_timestamp ) );
+		$existing_data['last_updated_mk']         = esc_attr( gmdate( 'Y-m-d', $last_updated_timestamp ) );
+		$existing_data['last_updated_human_time'] = human_time_diff( $last_updated_timestamp, current_datetime()->getTimestamp() );
 
 		// Set the plugin added date.
 		$existing_data['added'] = esc_attr( gmdate( 'Y-m-d', strtotime( $custom_plugin_data['lastUpdated'] ) ) );
@@ -374,21 +376,19 @@ class Import_Export {
 		$existing_data['num_ratings'] = absint( $custom_plugin_data['numRatings'] );
 
 		// Get the featured image URL which will be used for the icons. Format in array is 1x, 2x.
-		$existing_data['icons'] = array();
+		$existing_data['icons'] = array(
+			'1x' => Functions::get_plugin_url( 'assets/img/default-plugin-icon.png' ),
+			'2x' => Functions::get_plugin_url( 'assets/img/default-plugin-icon.png' ),
+		);
 		$post_thumbnail_id      = get_post_thumbnail_id( $custom_plugin->ID );
-		if ( ! $post_thumbnail_id ) {
-			$existing_data['icons'] = array(
-				'1x' => Functions::get_plugin_url( 'assets/img/default-plugin-icon.png' ),
-				'2x' => Functions::get_plugin_url( 'assets/img/default-plugin-icon.png' ),
-			);
-			return $existing_data;
-		}
-		$featured_image = wp_get_attachment_image_src( $post_thumbnail_id );
-		if ( $featured_image ) {
-			$existing_data['icons'] = array(
-				'1x' => esc_url_raw( $featured_image[0] ),
-				'2x' => esc_url_raw( $featured_image[0] ),
-			);
+		if ( $post_thumbnail_id ) {
+			$featured_image = wp_get_attachment_image_src( $post_thumbnail_id );
+			if ( $featured_image ) {
+				$existing_data['icons'] = array(
+					'1x' => esc_url_raw( $featured_image[0] ),
+					'2x' => esc_url_raw( $featured_image[0] ),
+				);
+			}
 		}
 
 		// Get the plugin banners.
@@ -406,7 +406,7 @@ class Import_Export {
 		$existing_data['ratings']     = esc_attr( $custom_plugin_data['rating'] );
 
 		// Set reviews url.
-		$existing_data['reviews_url'] = esc_url_raw( $custom_plugin_data['reviewsUrl'] );
+		$existing_data['reviews_url'] = esc_url_raw( $custom_plugin_data['reviewsUrl'] ?? '' );
 
 		// Set custom plugin flag.
 		$existing_data['is_custom_plugin'] = true;

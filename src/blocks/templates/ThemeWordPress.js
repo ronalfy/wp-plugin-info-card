@@ -72,9 +72,10 @@ const ThemeWordPress = ( props ) => {
 							>
 								<StarRatings
 									rating={ ( props.data.rating / 100 ) * 5 }
-									starRatedColor="orange"
-									starDimension="20px"
-									starSpacing="0"
+									starRatedColor="#dba617"
+									starEmptyColor="#dcdcde"
+									starDimension="18px"
+									starSpacing="2px"
 									numberOfStars={ 5 }
 									name=""
 								/>

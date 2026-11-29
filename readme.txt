@@ -216,7 +216,11 @@ Yes, this video shows you how:
 * New: GitHub Info Cards are on by default for new installs and for sites that have never saved this setting. Sites already saved as off stay off.
 * New: GitHub repository data has its own cache lifetime, in minutes. The default is 720 (12 hours). Plugin and theme cards are unchanged.
 * New: The GitHub settings screen can clear only the GitHub repository cache, and it shows the same review prompt as the main screen.
+* New: GitHub cards and shortcodes have a Download + Version button. When a repository has a release, the button reads Download v1.0.0 and links to that release. A tag that already starts with v is not doubled.
 * Fix: The GitHub card grid column setting applies when the grid contains a single card.
+* Fix: Custom plugins on the screenshots card use their own review and download links. Ratings and stats no longer point at WordPress.org.
+* Fix: A ratings card with no active installs shows 0+.
+* Fix: WordPress layout stars stay intact when a theme styles WooCommerce star ratings.
 
 = 6.5.0 =
 * Released 2026-11-18
@@ -711,7 +715,4 @@ New: The Plugin Screenshots block/shortcode now supports FooBox Premium for laun
 == Upgrade Notice ==
 
 = 6.5.5 =
-GitHub cards can use their own colors and avatars, and GitHub repository data has its own cache lifetime.
-
-= 6.5.0 =
-Security release. Please update. Anonymous visitors could spend your GitHub token allowance and make this site call WordPress.org. Those REST lookups, along with EDD license totals and custom-plugin JSON, are now restricted.
+GitHub cards can use their own colors and avatars, a separate cache, and a Download + Version button. Custom plugin screenshot cards use their own review and download links, and WordPress layout stars display correctly.
