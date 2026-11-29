@@ -580,7 +580,6 @@ class Blocks {
 
 		$align                   = Functions::sanitize_attribute( $attributes, 'align', 'string' );
 		$horizontal_align        = Functions::sanitize_attribute( $attributes, 'horizontalAlign', 'string' );
-		$num_children            = Functions::sanitize_attribute( $attributes, 'numChildren', 'integer' );
 		$class_name              = Functions::sanitize_attribute( $attributes, 'className', 'string' );
 		$unique_id               = Functions::sanitize_attribute( $attributes, 'uniqueId', 'string' );
 		$col_gap                 = Functions::sanitize_attribute( $attributes, 'colGap', 'integer' );
@@ -609,7 +608,7 @@ class Blocks {
 			'align' . $align,
 			'horizontal-align-' . $horizontal_align,
 			'layout-' . $layout,
-			'cols-' . ( $num_children > 1 ? $cols : 1 ),
+			'cols-' . $cols,
 			'wppic-margin-spacing-' . $margin_spacing,
 			'wppic-margin-spacing-target-' . $margin_spacing_target,
 			$class_name,
@@ -618,16 +617,10 @@ class Blocks {
 		?>
 		<div class="<?php echo esc_attr( implode( ' ', $wrapper_classes ) ); ?>" id="<?php echo esc_attr( $unique_id ); ?>">
 			<style>
-				<?php
-				if ( $num_children > 1 ) {
-					?>
-					#<?php echo esc_attr( $unique_id ); ?> .wppic-github-info-card-grid {
-						column-gap: <?php echo esc_attr( $col_gap ); ?>px;
-						row-gap: <?php echo esc_attr( $row_gap ); ?>px;
-					}
-					<?php
+				#<?php echo esc_attr( $unique_id ); ?> .wppic-github-info-card-grid {
+					column-gap: <?php echo esc_attr( $col_gap ); ?>px;
+					row-gap: <?php echo esc_attr( $row_gap ); ?>px;
 				}
-				?>
 				#<?php echo esc_attr( $unique_id ); ?> {
 					--wppic-grid-col-gap: <?php echo esc_attr( $col_gap ); ?>px;
 					--wppic-grid-row-gap: <?php echo esc_attr( $row_gap ); ?>px;

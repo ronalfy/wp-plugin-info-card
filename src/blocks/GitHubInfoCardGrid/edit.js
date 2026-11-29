@@ -270,37 +270,31 @@ const GitHubInfoCardGrid = ( props ) => {
 								setAttributes( { marginSpacingTarget: value } );
 							} }
 						/>
-						{
-							numChildren > 1 && (
-								<>
-									<PanelRow className="wppic-panel-rows-cols">
-										{ getCols() }
-									</PanelRow>
-									<PanelRow className="wppic-panel-rows-numbers">
-										<NumbersComponent
-											value={ colGap }
-											label={ __( 'Column Gap (in px)', 'wp-plugin-info-card' ) }
-											numbers={ [ 20, 40, 60, 80 ] }
-											onClick={ ( value ) => {
-												setAttributes( { colGap: parseInt( value ) } );
-											} }
-											id="wppic-col-gap"
-										/>
-									</PanelRow>
-									<PanelRow className="wppic-panel-rows-numbers">
-										<NumbersComponent
-											value={ rowGap }
-											label={ __( 'Row Gap (in px)', 'wp-plugin-info-card' ) }
-											numbers={ [ 20, 40, 60, 80 ] }
-											onClick={ ( value ) => {
-												setAttributes( { rowGap: parseInt( value ) } );
-											} }
-											id="wppic-row-gap"
-										/>
-									</PanelRow>
-								</>
-							)
-						}
+						<PanelRow className="wppic-panel-rows-cols">
+							{ getCols() }
+						</PanelRow>
+						<PanelRow className="wppic-panel-rows-numbers">
+							<NumbersComponent
+								value={ colGap }
+								label={ __( 'Column Gap (in px)', 'wp-plugin-info-card' ) }
+								numbers={ [ 20, 40, 60, 80 ] }
+								onClick={ ( value ) => {
+									setAttributes( { colGap: parseInt( value ) } );
+								} }
+								id="wppic-col-gap"
+							/>
+						</PanelRow>
+						<PanelRow className="wppic-panel-rows-numbers">
+							<NumbersComponent
+								value={ rowGap }
+								label={ __( 'Row Gap (in px)', 'wp-plugin-info-card' ) }
+								numbers={ [ 20, 40, 60, 80 ] }
+								onClick={ ( value ) => {
+									setAttributes( { rowGap: parseInt( value ) } );
+								} }
+								id="wppic-row-gap"
+							/>
+						</PanelRow>
 						<PanelRow>
 							<BaseControl
 								label={ __( 'Horizontal Alignment', 'wp-plugin-info-card' ) }
@@ -491,7 +485,7 @@ const GitHubInfoCardGrid = ( props ) => {
 
 	const blockProps = useBlockProps( {
 		className: classnames(
-			`align${ align } layout-${ layout } cols-${ numChildren > 1 ? cols : 1 } wppic-margin-spacing-${ marginSpacing } wppic-margin-spacing-target-${ marginSpacingTarget }`,
+			`align${ align } layout-${ layout } cols-${ cols } wppic-margin-spacing-${ marginSpacing } wppic-margin-spacing-target-${ marginSpacingTarget }`,
 			{
 				'is-grid': numChildren > 1,
 				'wppic-github-info-card': layout === 'card',
@@ -656,9 +650,7 @@ const GitHubInfoCardGrid = ( props ) => {
 
 	return (
 		<div { ...blockProps } id={ attributes.uniqueId }>
-			{ numChildren > 1 && (
-				<style>{ gridStyles }</style>
-			) }
+			<style>{ gridStyles }</style>
 			{ hasCustomColors && (
 				<style>{ colorStyles }</style>
 			) }
