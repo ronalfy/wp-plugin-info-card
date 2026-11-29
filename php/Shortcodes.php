@@ -3200,8 +3200,19 @@ class Shortcodes {
 				$button_text = __( 'Sponsor', 'wp-plugin-info-card' );
 				break;
 			case 'download':
+			case 'download_version':
 				$button_url  = $latest_release_url;
 				$button_text = __( 'Download', 'wp-plugin-info-card' );
+				if ( 'download_version' === $button_type && '' !== $latest_release_tag_name ) {
+					$release_version = $latest_release_tag_name;
+					if ( preg_match( '/^v/i', $release_version ) ) {
+						$release_version = substr( $release_version, 1 );
+					}
+					if ( '' !== $release_version ) {
+						/* translators: %s is the release version without a leading v. */
+						$button_text = sprintf( __( 'Download v%s', 'wp-plugin-info-card' ), $release_version );
+					}
+				}
 				break;
 			case 'star':
 				$button_url  = $stargazers_count_url;

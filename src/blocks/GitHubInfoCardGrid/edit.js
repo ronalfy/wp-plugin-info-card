@@ -379,6 +379,7 @@ const GitHubInfoCardGrid = ( props ) => {
 							{ label: __( 'View Website', 'wp-plugin-info-card' ), value: 'website' },
 							{ label: __( 'Sponsor', 'wp-plugin-info-card' ), value: 'sponsor' },
 							{ label: __( 'Download', 'wp-plugin-info-card' ), value: 'download' },
+							{ label: __( 'Download + Version', 'wp-plugin-info-card' ), value: 'download_version' },
 							{ label: __( 'Star', 'wp-plugin-info-card' ), value: 'star' },
 						] }
 						help={ __( 'Select the type of button to display and where it will link to.', 'wp-plugin-info-card' ) }
