@@ -6,9 +6,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 return array(
     'root' => array(
         'name' => 'mediaron/wp-plugin-info-card',
-        'pretty_version' => 'dev-master',
-        'version' => 'dev-master',
-        'reference' => 'c4b6cb4a9a55d4db1fc42b139421975530ede795',
+        'pretty_version' => 'dev-dev',
+        'version' => 'dev-dev',
+        'reference' => '9daa718f868f800fc3897ac52466bae2b1efacaa',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -16,9 +16,9 @@ return array(
     ),
     'versions' => array(
         'mediaron/wp-plugin-info-card' => array(
-            'pretty_version' => 'dev-master',
-            'version' => 'dev-master',
-            'reference' => 'c4b6cb4a9a55d4db1fc42b139421975530ede795',
+            'pretty_version' => 'dev-dev',
+            'version' => 'dev-dev',
+            'reference' => '9daa718f868f800fc3897ac52466bae2b1efacaa',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
