@@ -3,7 +3,7 @@ Contributors: briKou, ronalfy
 Tags: cards, card, github, showcase, embed
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 6.5.0
+Stable tag: 6.5.5
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -208,6 +208,15 @@ Yes, this video shows you how:
 7. WordPress.org Profile badges displaying in a grid.
 
 == Changelog ==
+
+= 6.5.5 =
+* Released 2026-11-29
+* New: Each GitHub card can use its own colors instead of the grid colors.
+* New: A GitHub card avatar can use the repository author photo, a custom image, or the GitHub logo. Cards that already have a custom image keep it.
+* New: GitHub Info Cards are on by default for new installs and for sites that have never saved this setting. Sites already saved as off stay off.
+* New: GitHub repository data has its own cache lifetime, in minutes. The default is 720 (12 hours). Plugin and theme cards are unchanged.
+* New: The GitHub settings screen can clear only the GitHub repository cache, and it shows the same review prompt as the main screen.
+* Fix: The GitHub card grid column setting applies when the grid contains a single card.
 
 = 6.5.0 =
 * Released 2026-11-18
@@ -700,6 +709,9 @@ New: The Plugin Screenshots block/shortcode now supports FooBox Premium for laun
 * First release.
 
 == Upgrade Notice ==
+
+= 6.5.5 =
+GitHub cards can use their own colors and avatars, and GitHub repository data has its own cache lifetime.
 
 = 6.5.0 =
 Security release. Please update. Anonymous visitors could spend your GitHub token allowance and make this site call WordPress.org. Those REST lookups, along with EDD license totals and custom-plugin JSON, are now restricted.
