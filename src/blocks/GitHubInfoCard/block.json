@@ -86,8 +86,86 @@
 		"avatarImageUrl": {
 			"type": "string",
 			"default": ""
+		},
+		"avatarSource": {
+			"type": "string",
+			"default": ""
+		},
+		"backgroundColor": {
+			"type": "string",
+			"default": "#fff"
+		},
+		"textColor": {
+			"type": "string",
+			"default": "#24292f"
+		},
+		"iconColor": {
+			"type": "string",
+			"default": "#666"
+		},
+		"iconColorHover": {
+			"type": "string",
+			"default": "#111827"
+		},
+		"borderColor": {
+			"type": "string",
+			"default": "#d0d7de"
+		},
+		"languageBgColor": {
+			"type": "string",
+			"default": "#24292f"
+		},
+		"languageTextColor": {
+			"type": "string",
+			"default": "#fff"
+		},
+		"sponsorsColor": {
+			"type": "string",
+			"default": "#bf3989"
+		},
+		"buttonBgColor": {
+			"type": "string",
+			"default": "#1a7f37"
+		},
+		"buttonBgColorHover": {
+			"type": "string",
+			"default": "#2c974b"
+		},
+		"buttonTextColor": {
+			"type": "string",
+			"default": "#fff"
+		},
+		"buttonTextColorHover": {
+			"type": "string",
+			"default": "#fff"
 		}
 	},
+	"styles": [
+		{
+			"name": "wppic-github-light",
+			"label": "GitHub Light"
+		},
+		{
+			"name": "wppic-github-dark",
+			"label": "GitHub Dark"
+		},
+		{
+			"name": "wppic-github-colorful",
+			"label": "Colorful"
+		},
+		{
+			"name": "wppic-github-bw",
+			"label": "Black & White"
+		},
+		{
+			"name": "wppic-github-purple",
+			"label": "Purple"
+		},
+		{
+			"name": "wppic-github-custom",
+			"label": "Custom"
+		}
+	],
 	"usesContext": [
 		"wppic/github-grid-numChildren",
 		"wppic/github-grid-className",

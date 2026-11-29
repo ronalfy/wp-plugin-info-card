@@ -157,12 +157,13 @@ class Options {
 			'edd_default_banner_url'                    => '',
 			'enable_rest_api'                           => false,
 			'enable_custom_plugins'                     => true,
-			'enable_github_info_cards'                  => false,
+			'enable_github_info_cards'                  => true,
 			'github_info_cards_token'                   => '',
 			'github_info_cards_unauthenticated'         => false,
 			'github_info_cards_rate_limit'              => 0,
 			'github_info_cards_rate_remaining'          => 0,
 			'github_info_cards_rate_reset'              => 0,
+			'github_info_cards_cache_expiration'        => 720,
 		);
 		return $defaults;
 	}
@@ -177,17 +178,32 @@ class Options {
 		$github_enabled    = (bool) $options['enable_github_info_cards'];
 		$github_token      = sanitize_text_field( $options['github_info_cards_token'] );
 		$github_rate_limit = (int) $options['github_info_cards_rate_limit'];
-		$unauthenticated   = ! empty( $options['github_info_cards_unauthenticated'] );
 		if ( ! $github_enabled ) {
 			return false;
 		}
 		// Public repositories can be requested without a token.
-		if ( $unauthenticated && empty( $github_token ) ) {
+		if ( empty( $github_token ) ) {
 			return true;
 		}
-		if ( ! empty( $github_token ) && $github_rate_limit > 0 ) {
+		if ( $github_rate_limit > 0 ) {
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * GitHub repository cache lifetime in minutes.
+	 *
+	 * The API parser treats 0 and an empty value as 720, so this never returns those.
+	 *
+	 * @return int Minutes.
+	 */
+	public static function get_github_cache_expiration() {
+		$options = self::get_options();
+		$minutes = isset( $options['github_info_cards_cache_expiration'] ) ? absint( $options['github_info_cards_cache_expiration'] ) : 0;
+		if ( $minutes < 1 ) {
+			return 720;
+		}
+		return $minutes;
 	}
 }

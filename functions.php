@@ -155,6 +155,31 @@ function wppic_clear_author_cache() {
 
 
 /***************************************************************
+ * Purge GitHub repository cache only
+ ***************************************************************/
+function wppic_delete_github_transients() {
+	global $wpdb;
+
+	// Repo data only. Lazy-load tokens use the wppic_github_lazy_ prefix.
+	$wppic_transients = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lists GitHub repo transients for immediate deletion, so the result is not cacheable.
+		"SELECT option_name AS name FROM $wpdb->options
+		WHERE option_name LIKE '_transient_wppic_github_%'
+		AND option_name NOT LIKE '_transient_wppic_github_lazy%'"
+	);
+	foreach ( (array) $wppic_transients as $single_transient ) {
+		$name = str_replace( '_transient_', '', $single_transient->name );
+		if ( 0 === strpos( $name, 'wppic_github_lazy_' ) ) {
+			continue;
+		}
+		delete_transient( $name );
+	}
+
+	// The parser also stores a non-autoload option copy beside each transient.
+	$wpdb->query( "DELETE FROM $wpdb->options WHERE option_name LIKE 'wppic_github%' AND option_name NOT LIKE '\_transient%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Deletes cached GitHub option rows with no cacheable result.
+}
+
+
+/***************************************************************
  * Cron to purge all plugin transients every weeks
  ***************************************************************/
 function wppic_add_weekly( $schedules ) {

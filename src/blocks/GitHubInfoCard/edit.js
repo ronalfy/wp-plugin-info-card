@@ -12,7 +12,7 @@ import Logo from '../Logo';
 import { createBlock } from '@wordpress/blocks';
 import { isURL, filterURLForDisplay } from '@wordpress/url';
 import { ForkIcon, HomeIcon, GitHubIcon, HeartIcon, StarIcon, EyeIcon, CodeIcon } from '../components/GitHubIcons';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { dateI18n } from '@wordpress/date';
 import numbro from 'numbro';
 import { select, dispatch, useSelect, useDispatch } from '@wordpress/data';
@@ -47,10 +47,26 @@ import {
 	BlockAlignmentToolbar,
 	MediaUpload,
 	BlockControls,
+	PanelColorSettings,
 	useBlockProps,
 } from '@wordpress/block-editor';
 
-import { useInstanceId } from '@wordpress/compose';
+const gitHubColors = [
+	{ color: '#B9F6DD', name: 'Mint Green', slug: 'mint-green' },
+	{ color: '#0E0911', name: 'Charcoal Black', slug: 'charcoal-black' },
+	{ color: '#E8851A', name: 'Vibrant Orange', slug: 'vibrant-orange' },
+	{ color: '#4C28A7', name: 'Deep Purple', slug: 'deep-purple' },
+	{ color: '#F8F7FA', name: 'Soft White', slug: 'soft-white' },
+	{ color: '#8A2925', name: 'Brick Red', slug: 'brick-red' },
+	{ color: '#A1A8A3', name: 'Cool Gray', slug: 'cool-gray' },
+	{ color: '#E078E4', name: 'Lavender Pink', slug: 'lavender-pink' },
+	{ color: '#1363F1', name: 'Bright Blue', slug: 'bright-blue' },
+	{ color: '#0B682A', name: 'Forest Green', slug: 'forest-green' },
+	{ color: '#E6DD73', name: 'Golden Yellow', slug: 'golden-yellow' },
+	{ color: '#61EB84', name: 'Lime Green', slug: 'lime-green' },
+];
+
+const CUSTOM_CARD_STYLE = 'is-style-wppic-github-custom';
 
 const GitHubInfoCard = ( props ) => {
 	const { attributes, setAttributes, context, clientId } = props;
@@ -65,6 +81,20 @@ const GitHubInfoCard = ( props ) => {
 		preview,
 		repo,
 		align,
+		className,
+		uniqueId,
+		backgroundColor,
+		textColor,
+		iconColor,
+		iconColorHover,
+		borderColor,
+		languageBgColor,
+		languageTextColor,
+		sponsorsColor,
+		buttonBgColor,
+		buttonBgColorHover,
+		buttonTextColor,
+		buttonTextColorHover,
 		nameOverride,
 		loginOverride,
 		sponsorsUrlOverride,
@@ -76,8 +106,26 @@ const GitHubInfoCard = ( props ) => {
 		overrideButtonUrl,
 		avatarImageId,
 		avatarImageUrl,
+		avatarSource,
 		versionOverride,
 	} = attributes;
+
+	/**
+	 * Which avatar the card should show.
+	 *
+	 * An empty source with a saved upload is a card from before this control existed.
+	 *
+	 * @return {string} default, custom, or github.
+	 */
+	const getAvatarSource = () => {
+		if ( 'github' === avatarSource || 'custom' === avatarSource ) {
+			return avatarSource;
+		}
+		if ( ! avatarSource && avatarImageUrl ) {
+			return 'custom';
+		}
+		return 'default';
+	};
 
 	const [ data, setData ] = useState( assetData );
 	const [ noData, setNoData ] = useState( false );
@@ -88,7 +136,7 @@ const GitHubInfoCard = ( props ) => {
 	const [ mainButton, setMainButton ] = useState( null );
 
 	const resolveAvatarImage = () => {
-		if ( avatarImageId ) {
+		if ( 'custom' === getAvatarSource() && avatarImageUrl ) {
 			return avatarImageUrl;
 		}
 		if ( ! assetData?.avatar ) {
@@ -101,7 +149,48 @@ const GitHubInfoCard = ( props ) => {
 
 	useEffect( () => {
 		setAvatarSrc( resolveAvatarImage() );
-	}, [ assetData?.avatar, avatarImageUrl, avatarImageId ] );
+	}, [ assetData?.avatar, avatarImageUrl, avatarImageId, avatarSource ] );
+
+	useEffect( () => {
+		const parentClientId = select( 'core/block-editor' ).getBlockRootClientId( clientId );
+		const siblings = parentClientId ? select( 'core/block-editor' ).getBlocks( parentClientId ) : [];
+		const ownIndex = siblings.findIndex( ( block ) => block.clientId === clientId );
+		const sharesEarlierId = !! uniqueId && siblings.slice( 0, Math.max( ownIndex, 0 ) ).some(
+			( block ) => block.attributes?.uniqueId === uniqueId,
+		);
+		const sharesGridId = !! uniqueId && uniqueId === blockUniqueId;
+		if ( ! uniqueId || sharesEarlierId || sharesGridId ) {
+			setAttributes( { uniqueId: `wppic-github-card-${ clientId }` } );
+		}
+	}, [ uniqueId, clientId, blockUniqueId ] );
+
+	const didSeedCustomColors = useRef( CUSTOM_CARD_STYLE === className );
+	useEffect( () => {
+		if ( CUSTOM_CARD_STYLE !== className || didSeedCustomColors.current ) {
+			return;
+		}
+		didSeedCustomColors.current = true;
+		setAttributes( {
+			backgroundColor: context[ 'wppic/github-grid-backgroundColor' ] || backgroundColor,
+			textColor: context[ 'wppic/github-grid-textColor' ] || textColor,
+			iconColor: context[ 'wppic/github-grid-iconColor' ] || iconColor,
+			iconColorHover: context[ 'wppic/github-grid-iconColorHover' ] || iconColorHover,
+			borderColor: context[ 'wppic/github-grid-borderColor' ] || borderColor,
+			languageBgColor: context[ 'wppic/github-grid-languageBgColor' ] || languageBgColor,
+			languageTextColor: context[ 'wppic/github-grid-languageTextColor' ] || languageTextColor,
+			sponsorsColor: context[ 'wppic/github-grid-sponsorsColor' ] || sponsorsColor,
+			buttonBgColor: context[ 'wppic/github-grid-buttonBgColor' ] || buttonBgColor,
+			buttonBgColorHover: context[ 'wppic/github-grid-buttonBgColorHover' ] || buttonBgColorHover,
+			buttonTextColor: context[ 'wppic/github-grid-buttonTextColor' ] || buttonTextColor,
+			buttonTextColorHover: context[ 'wppic/github-grid-buttonTextColorHover' ] || buttonTextColorHover,
+		} );
+	}, [ className ] );
+
+	const [ colors ] = useState( [
+		...wppic.palette,
+		...gitHubColors,
+	] );
+	const hasCustomColors = CUSTOM_CARD_STYLE === className;
 
 	const {
 		getShowTopBar,
@@ -133,54 +222,26 @@ const GitHubInfoCard = ( props ) => {
 	}, [ blockUniqueId ] );
 
 	/**
-	 * Get the styles of the parent block.
+	 * Theme choices for this card. An empty class inherits the grid.
 	 *
-	 * @return {Array} The styles of the parent block.
+	 * @return {Array} Theme choices.
 	 */
-	const getParentBlockStyles = () => {
-		const currentBlockClientId = select( 'core/block-editor' ).getSelectedBlockClientId();
-		if ( ! currentBlockClientId ) {
-			return [];
-		}
-		const parentBlockClientId = select( 'core/block-editor' ).getBlockRootClientId( currentBlockClientId );
-		if ( ! parentBlockClientId ) {
-			return [];
-		}
-		const parentBlock = select( 'core/block-editor' ).getBlock( parentBlockClientId );
-		if ( ! parentBlock ) {
-			return [];
-		}
-		const blockType = select( 'core/blocks' ).getBlockType( parentBlock.name );
+	const getCardStyleChoices = () => {
+		const blockType = select( 'core/blocks' ).getBlockType( 'wp-plugin-info-card/github-info-card' );
 		const styles = blockType?.styles || [];
 
-		// Get into label|value pairs.
-		return styles.map( ( style ) => {
-			return {
-				label: style.label,
-				value: 'is-style-' + style.name,
-			};
-		} );
-	};
-
-	/**
-	 * Get the class name of the parent block.
-	 *
-	 * @return {string} The class name of the parent block.
-	 */
-	const getParentBlockClassName = () => {
-		const currentBlockClientId = select( 'core/block-editor' ).getSelectedBlockClientId();
-		if ( ! currentBlockClientId ) {
-			return '';
-		}
-		const parentBlockClientId = select( 'core/block-editor' ).getBlockRootClientId( currentBlockClientId );
-		if ( ! parentBlockClientId ) {
-			return '';
-		}
-		const parentBlock = select( 'core/block-editor' ).getBlock( parentBlockClientId );
-		if ( ! parentBlock ) {
-			return '';
-		}
-		return parentBlock.attributes?.className || '';
+		return [
+			{
+				label: __( 'Same as grid', 'wp-plugin-info-card' ),
+				value: '',
+			},
+			...styles.map( ( style ) => {
+				return {
+					label: style.label,
+					value: 'is-style-' + style.name,
+				};
+			} ),
+		];
 	};
 
 	const loadData = () => {
@@ -281,146 +342,256 @@ const GitHubInfoCard = ( props ) => {
 		return numbro( number ).format( { mantissa: 1, average: true } );
 	};
 	const inspectorControls = (
-		<InspectorControls>
-			<PanelBody
-				title={ __( 'Overrides', 'wp-plugin-info-card' ) }
-				initialOpen={ true }
-			>
-				<TextControl
-					label={ __( 'Name Override', 'wp-plugin-info-card' ) }
-					value={ nameOverride }
-					onChange={ ( value ) => setAttributes( { nameOverride: value } ) }
-					help={ __( 'Override the name of the repo.', 'wp-plugin-info-card' ) }
-				/>
-				<TextControl
-					label={ __( 'Login Override', 'wp-plugin-info-card' ) }
-					value={ loginOverride }
-					onChange={ ( value ) => setAttributes( { loginOverride: value } ) }
-					help={ __( 'Override the login of the repo.', 'wp-plugin-info-card' ) }
-				/>
-				<TextControl
-					label={ __( 'Sponsors URL Override', 'wp-plugin-info-card' ) }
-					value={ sponsorsUrlOverride }
-					type="url"
-					onChange={ ( value ) => setAttributes( { sponsorsUrlOverride: value } ) }
-					placeholder="https://"
-					help={ __( 'Override the sponsors URL of the repo.', 'wp-plugin-info-card' ) }
-				/>
-				<TextControl
-					label={ __( 'Organization URL Override', 'wp-plugin-info-card' ) }
-					value={ organizationUrlOverride }
-					type="url"
-					placeholder="https://"
-					onChange={ ( value ) => setAttributes( { organizationUrlOverride: value } ) }
-					help={ __( 'Override the organization URL of the repo.', 'wp-plugin-info-card' ) }
-				/>
-				<TextControl
-					label={ __( 'Homepage URL Override', 'wp-plugin-info-card' ) }
-					value={ homepageUrlOverride }
-					type="url"
-					placeholder="https://"
-					onChange={ ( value ) => setAttributes( { homepageUrlOverride: value } ) }
-					help={ __( 'Override the homepage URL of the repo.', 'wp-plugin-info-card' ) }
-				/>
-				<TextControl
-					label={ __( 'Version Override', 'wp-plugin-info-card' ) }
-					value={ versionOverride }
-					onChange={ ( value ) => setAttributes( { versionOverride: value } ) }
-					help={ __( 'Override the version of the repo.', 'wp-plugin-info-card' ) }
-				/>
-				<div className="wppic-avatar-image-container">
-					{
-						( avatarImageUrl ) && (
-							<>
-								<Button
-									variant="secondary"
-									isDestructive={ true }
-									icon="trash"
-									label={ __( 'Remove Avatar Image', 'wp-plugin-info-card' ) }
-									onClick={ () => {
-										setAttributes( { avatarImageId: 0, avatarImageUrl: '' } );
-									} }
-								>
-									{ __( 'Remove Custom Avatar', 'wp-plugin-info-card' ) }
-								</Button>
-							</>
-						)
-					}
-					{
-						( ! avatarImageId && ! avatarImageUrl ) && (
-							<>
-								<Button
-									variant="secondary"
-									label={ __( 'Override Avatar Image', 'wp-plugin-info-card' ) }
-									help={ __( 'Upload an avatar image for the card. Recommended size is 500x500.', 'wp-plugin-info-card' ) }
-									onClick={ () => {
-										openMediaUploader( {
-											attachmentId: avatarImageId,
-											title: __( 'Avatar Image', 'wp-plugin-info-card' ),
-											buttonLabel: __( 'Upload Avatar Image', 'wp-plugin-info-card' ),
-											suggestedWidth: '500',
-											suggestedHeight: '500',
-											aspectRatio: '1:1',
-										}, ( media ) => {
-											setAttributes( { avatarImageId: media.id, avatarImageUrl: media.url } );
-										} );
-									} }
-								>
-									{ __( 'Upload Custom Avatar', 'wp-plugin-info-card' ) }
-								</Button>
-							</>
-						)
-					}
-				</div>
-			</PanelBody>
-			<PanelBody
-				title={ __( 'Button', 'wp-plugin-info-card' ) }
-				initialOpen={ true }
-			>
-				<ToggleControl
-					label={ __( 'Override Button', 'wp-plugin-info-card' ) }
-					checked={ overrideButton }
-					onChange={ ( value ) => setAttributes( { overrideButton: value } ) }
-					help={ __( 'Override the button of the card. Leave disabled to use the parent settings.', 'wp-plugin-info-card' ) }
-				/>
-				{ overrideButton && (
-					<>
-						<TextControl
-							label={ __( 'Button Text', 'wp-plugin-info-card' ) }
-							value={ overrideButtonText }
-							onChange={ ( value ) => setAttributes( { overrideButtonText: value } ) }
-							help={ __( 'Override the text of the button. Leave blank to use the parent settings.', 'wp-plugin-info-card' ) }
-						/>
-						<SelectControl
-							label={ __( 'Button Target and Type', 'wp-plugin-info-card' ) }
-							value={ buttonType }
-							onChange={ ( value ) => setAttributes( { buttonType: value } ) }
-							options={ [
-								{ label: __( 'View on GitHub', 'wp-plugin-info-card' ), value: 'github' },
-								{ label: __( 'View Website', 'wp-plugin-info-card' ), value: 'website' },
-								{ label: __( 'Sponsor', 'wp-plugin-info-card' ), value: 'sponsor' },
-								{ label: __( 'Download', 'wp-plugin-info-card' ), value: 'download' },
-								{ label: __( 'Star', 'wp-plugin-info-card' ), value: 'star' },
-								{ label: __( 'Custom', 'wp-plugin-info-card' ), value: 'custom' },
-							] }
-							help={ __( 'Select the target of the button.', 'wp-plugin-info-card' ) }
-						/>
-						{
-							buttonType === 'custom' && (
-								<TextControl
-									label={ __( 'Button URL', 'wp-plugin-info-card' ) }
-									value={ overrideButtonUrl }
-									onChange={ ( value ) => setAttributes( { overrideButtonUrl: value } ) }
-									type="url"
-									placeholder="https://"
-									help={ __( 'Override the URL of the button.', 'wp-plugin-info-card' ) }
-								/>
-							)
-						}
-					</>
-				) }
-			</PanelBody>
-		</InspectorControls>
+		<>
+			<InspectorControls>
+				<PanelBody
+					title={ __( 'Overrides', 'wp-plugin-info-card' ) }
+					initialOpen={ true }
+				>
+					<TextControl
+						label={ __( 'Name Override', 'wp-plugin-info-card' ) }
+						value={ nameOverride }
+						onChange={ ( value ) => setAttributes( { nameOverride: value } ) }
+						help={ __( 'Override the name of the repo.', 'wp-plugin-info-card' ) }
+					/>
+					<TextControl
+						label={ __( 'Login Override', 'wp-plugin-info-card' ) }
+						value={ loginOverride }
+						onChange={ ( value ) => setAttributes( { loginOverride: value } ) }
+						help={ __( 'Override the login of the repo.', 'wp-plugin-info-card' ) }
+					/>
+					<TextControl
+						label={ __( 'Sponsors URL Override', 'wp-plugin-info-card' ) }
+						value={ sponsorsUrlOverride }
+						type="url"
+						onChange={ ( value ) => setAttributes( { sponsorsUrlOverride: value } ) }
+						placeholder="https://"
+						help={ __( 'Override the sponsors URL of the repo.', 'wp-plugin-info-card' ) }
+					/>
+					<TextControl
+						label={ __( 'Organization URL Override', 'wp-plugin-info-card' ) }
+						value={ organizationUrlOverride }
+						type="url"
+						placeholder="https://"
+						onChange={ ( value ) => setAttributes( { organizationUrlOverride: value } ) }
+						help={ __( 'Override the organization URL of the repo.', 'wp-plugin-info-card' ) }
+					/>
+					<TextControl
+						label={ __( 'Homepage URL Override', 'wp-plugin-info-card' ) }
+						value={ homepageUrlOverride }
+						type="url"
+						placeholder="https://"
+						onChange={ ( value ) => setAttributes( { homepageUrlOverride: value } ) }
+						help={ __( 'Override the homepage URL of the repo.', 'wp-plugin-info-card' ) }
+					/>
+					<TextControl
+						label={ __( 'Version Override', 'wp-plugin-info-card' ) }
+						value={ versionOverride }
+						onChange={ ( value ) => setAttributes( { versionOverride: value } ) }
+						help={ __( 'Override the version of the repo.', 'wp-plugin-info-card' ) }
+					/>
+					<SelectControl
+						label={ __( 'Avatar', 'wp-plugin-info-card' ) }
+						value={ getAvatarSource() }
+						onChange={ ( value ) => setAttributes( { avatarSource: value } ) }
+						options={ [
+							{ label: __( 'Default', 'wp-plugin-info-card' ), value: 'default' },
+							{ label: __( 'Custom image', 'wp-plugin-info-card' ), value: 'custom' },
+							{ label: __( 'GitHub icon', 'wp-plugin-info-card' ), value: 'github' },
+						] }
+						help={ __( 'Default uses the GitHub author photo. Custom image lets you upload a replacement. GitHub icon uses the GitHub logo.', 'wp-plugin-info-card' ) }
+					/>
+					{ 'custom' === getAvatarSource() && (
+						<div className="wppic-avatar-image-container">
+							{
+								( avatarImageUrl ) && (
+									<>
+										<Button
+											variant="secondary"
+											isDestructive={ true }
+											icon="trash"
+											label={ __( 'Remove Avatar Image', 'wp-plugin-info-card' ) }
+											onClick={ () => {
+												setAttributes( { avatarImageId: 0, avatarImageUrl: '' } );
+											} }
+										>
+											{ __( 'Remove Custom Avatar', 'wp-plugin-info-card' ) }
+										</Button>
+									</>
+								)
+							}
+							{
+								( ! avatarImageId && ! avatarImageUrl ) && (
+									<>
+										<Button
+											variant="secondary"
+											label={ __( 'Override Avatar Image', 'wp-plugin-info-card' ) }
+											help={ __( 'Upload an avatar image for the card. Recommended size is 500x500.', 'wp-plugin-info-card' ) }
+											onClick={ () => {
+												openMediaUploader( {
+													attachmentId: avatarImageId,
+													title: __( 'Avatar Image', 'wp-plugin-info-card' ),
+													buttonLabel: __( 'Upload Avatar Image', 'wp-plugin-info-card' ),
+													suggestedWidth: '500',
+													suggestedHeight: '500',
+													aspectRatio: '1:1',
+												}, ( media ) => {
+													setAttributes( { avatarImageId: media.id, avatarImageUrl: media.url } );
+												} );
+											} }
+										>
+											{ __( 'Upload Custom Avatar', 'wp-plugin-info-card' ) }
+										</Button>
+									</>
+								)
+							}
+						</div>
+					) }
+				</PanelBody>
+				<PanelBody
+					title={ __( 'Button', 'wp-plugin-info-card' ) }
+					initialOpen={ true }
+				>
+					<ToggleControl
+						label={ __( 'Override Button', 'wp-plugin-info-card' ) }
+						checked={ overrideButton }
+						onChange={ ( value ) => setAttributes( { overrideButton: value } ) }
+						help={ __( 'Override the button of the card. Leave disabled to use the parent settings.', 'wp-plugin-info-card' ) }
+					/>
+					{ overrideButton && (
+						<>
+							<TextControl
+								label={ __( 'Button Text', 'wp-plugin-info-card' ) }
+								value={ overrideButtonText }
+								onChange={ ( value ) => setAttributes( { overrideButtonText: value } ) }
+								help={ __( 'Override the text of the button. Leave blank to use the parent settings.', 'wp-plugin-info-card' ) }
+							/>
+							<SelectControl
+								label={ __( 'Button Target and Type', 'wp-plugin-info-card' ) }
+								value={ buttonType }
+								onChange={ ( value ) => setAttributes( { buttonType: value } ) }
+								options={ [
+									{ label: __( 'View on GitHub', 'wp-plugin-info-card' ), value: 'github' },
+									{ label: __( 'View Website', 'wp-plugin-info-card' ), value: 'website' },
+									{ label: __( 'Sponsor', 'wp-plugin-info-card' ), value: 'sponsor' },
+									{ label: __( 'Download', 'wp-plugin-info-card' ), value: 'download' },
+									{ label: __( 'Star', 'wp-plugin-info-card' ), value: 'star' },
+									{ label: __( 'Custom', 'wp-plugin-info-card' ), value: 'custom' },
+								] }
+								help={ __( 'Select the target of the button.', 'wp-plugin-info-card' ) }
+							/>
+							{
+								buttonType === 'custom' && (
+									<TextControl
+										label={ __( 'Button URL', 'wp-plugin-info-card' ) }
+										value={ overrideButtonUrl }
+										onChange={ ( value ) => setAttributes( { overrideButtonUrl: value } ) }
+										type="url"
+										placeholder="https://"
+										help={ __( 'Override the URL of the button.', 'wp-plugin-info-card' ) }
+									/>
+								)
+							}
+						</>
+					) }
+				</PanelBody>
+			</InspectorControls>
+			{ hasCustomColors && (
+				<InspectorControls group="styles">
+					<PanelColorSettings
+						__experimentalIsRenderedInSidebar
+						title={ __( 'Custom Color Settings', 'wp-plugin-info-card' ) }
+						colorSettings={ [
+							{
+								label: __( 'Background Color', 'wp-plugin-info-card' ),
+								value: backgroundColor,
+								onChange: ( value ) => {
+									setAttributes( { backgroundColor: value } );
+								},
+							},
+							{
+								label: __( 'Text Color', 'wp-plugin-info-card' ),
+								value: textColor,
+								onChange: ( value ) => {
+									setAttributes( { textColor: value } );
+								},
+							},
+							{
+								label: __( 'Icon Color', 'wp-plugin-info-card' ),
+								value: iconColor,
+								onChange: ( value ) => {
+									setAttributes( { iconColor: value } );
+								},
+							},
+							{
+								label: __( 'Icon Color Hover', 'wp-plugin-info-card' ),
+								value: iconColorHover,
+								onChange: ( value ) => {
+									setAttributes( { iconColorHover: value } );
+								},
+							},
+							{
+								label: __( 'Border Color', 'wp-plugin-info-card' ),
+								value: borderColor,
+								onChange: ( value ) => {
+									setAttributes( { borderColor: value } );
+								},
+							},
+							{
+								label: __( 'Language Background Color', 'wp-plugin-info-card' ),
+								value: languageBgColor,
+								onChange: ( value ) => {
+									setAttributes( { languageBgColor: value } );
+								},
+							},
+							{
+								label: __( 'Language Text Color', 'wp-plugin-info-card' ),
+								value: languageTextColor,
+								onChange: ( value ) => {
+									setAttributes( { languageTextColor: value } );
+								},
+							},
+							{
+								label: __( 'Sponsors Color', 'wp-plugin-info-card' ),
+								value: sponsorsColor,
+								onChange: ( value ) => {
+									setAttributes( { sponsorsColor: value } );
+								},
+							},
+							{
+								label: __( 'Button Background Color', 'wp-plugin-info-card' ),
+								value: buttonBgColor,
+								onChange: ( value ) => {
+									setAttributes( { buttonBgColor: value } );
+								},
+							},
+							{
+								label: __( 'Button Background Color Hover', 'wp-plugin-info-card' ),
+								value: buttonBgColorHover,
+								onChange: ( value ) => {
+									setAttributes( { buttonBgColorHover: value } );
+								},
+							},
+							{
+								label: __( 'Button Text Color', 'wp-plugin-info-card' ),
+								value: buttonTextColor,
+								onChange: ( value ) => {
+									setAttributes( { buttonTextColor: value } );
+								},
+							},
+							{
+								label: __( 'Button Text Color Hover', 'wp-plugin-info-card' ),
+								value: buttonTextColorHover,
+								onChange: ( value ) => {
+									setAttributes( { buttonTextColorHover: value } );
+								},
+							},
+						] }
+						colors={ colors }
+					/>
+				</InspectorControls>
+			) }
+		</>
 	);
 
 	const blockProps = useBlockProps( {
@@ -703,25 +874,12 @@ const GitHubInfoCard = ( props ) => {
 										{ ( { onClose } ) => (
 											<Fragment>
 												<MenuItemsChoice
-													choices={ getParentBlockStyles() }
+													choices={ getCardStyleChoices() }
 													onSelect={ ( value ) => {
-														const currentBlockClientId = select( 'core/block-editor' ).getSelectedBlockClientId();
-														if ( ! currentBlockClientId ) {
-															return;
-														}
-														const parentBlockClientId = select( 'core/block-editor' ).getBlockRootClientId( currentBlockClientId );
-														if ( ! parentBlockClientId ) {
-															return;
-														}
-														const parentBlock = select( 'core/block-editor' ).getBlock( parentBlockClientId );
-														if ( ! parentBlock ) {
-															return;
-														}
-														const newAttributes = { ...parentBlock.attributes, className: value };
-														dispatch( 'core/block-editor' ).updateBlockAttributes( parentBlockClientId, newAttributes );
+														setAttributes( { className: value } );
 														onClose();
 													} }
-													value={ getParentBlockClassName() }
+													value={ className || '' }
 												/>
 											</Fragment>
 										) }
@@ -815,13 +973,32 @@ const GitHubInfoCard = ( props ) => {
 						</ToolbarGroup>
 					</BlockControls>
 					<div
-						id={ attributes.uniqueId }
+						id={ uniqueId }
 						className={ classnames(
 							'is-placeholder',
 							'wp-block-github-info-card',
 							`align${ align }`,
+							className,
 						) }
 					>
+						{ hasCustomColors && uniqueId && (
+							<style>
+								{ `#${ uniqueId } {
+									--wppic-github-background-color: ${ backgroundColor };
+									--wppic-github-text-color: ${ textColor };
+									--wppic-github-icon-color: ${ iconColor };
+									--wppic-github-icon-color-hover: ${ iconColorHover };
+									--wppic-github-border: ${ borderColor };
+									--wppic-github-language-bg: ${ languageBgColor };
+									--wppic-github-language-color: ${ languageTextColor };
+									--wppic-github-sponsors-color: ${ sponsorsColor };
+									--wppic-github-button-bg: ${ buttonBgColor };
+									--wppic-github-button-bg-hover: ${ buttonBgColorHover };
+									--wppic-github-button-text-color: ${ buttonTextColor };
+									--wppic-github-button-text-color-hover: ${ buttonTextColorHover };
+								}` }
+							</style>
+						) }
 						{ noData && noDataMessage && (
 							<Notice
 								status="error"
@@ -866,14 +1043,26 @@ const GitHubInfoCard = ( props ) => {
 								</>
 							) }
 							<div className="wppic-github-info-card-author-section">
-								<div className="wppic-github-info-card-author-section-avatar">
-									<img
-										src={ avatarSrc }
-										alt={ escapeHTML( assetData.full_name ) }
-										loading="lazy"
-										decoding="async"
-										onError={ () => setAvatarSrc( wppic.default_github_avatar ) }
-									/>
+								<div className={ classnames( 'wppic-github-info-card-author-section-avatar', {
+									'is-avatar-github-icon': 'github' === getAvatarSource(),
+								} ) }>
+									{ 'github' === getAvatarSource() ? (
+										<GitHubIcon
+											className="wppic-github-info-card-avatar-icon"
+											width={ 72 }
+											height={ 72 }
+											aria-hidden="true"
+											focusable="false"
+										/>
+									) : (
+										<img
+											src={ avatarSrc }
+											alt={ escapeHTML( assetData.full_name ) }
+											loading="lazy"
+											decoding="async"
+											onError={ () => setAvatarSrc( wppic.default_github_avatar ) }
+										/>
+									) }
 								</div>
 								<div className="wppic-github-info-card-author-section-info">
 									<div className="wppic-github-info-card-author-section-name">

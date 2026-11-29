@@ -52,7 +52,7 @@ import lozad from 'lozad';
 	};
 
 	const fetchCard = async ( element ) => {
-		const attributesKey = element.dataset.username + '_' + element.dataset.repo;
+		const attributesKey = element.id;
 		const data = {
 			username: safeDecodeURIComponent( element.dataset.username ),
 			repo: safeDecodeURIComponent( element.dataset.repo ),

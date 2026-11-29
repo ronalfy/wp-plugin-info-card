@@ -6,7 +6,7 @@ import { __ } from '@wordpress/i18n';
 import SendCommand from '../../utils/SendCommand';
 import SnackPop from '../SnackPop';
 
-const CacheButton = ( { nonce } ) => {
+const CacheButton = ( { nonce, action = 'wppic_clear_cache' } ) => {
 	const [ clearing, setClearing ] = useState( false );
 	const [ isCleared ] = useState( false );
 	const [ clearPromise, setClearPromise ] = useState( null );
@@ -22,7 +22,7 @@ const CacheButton = ( { nonce } ) => {
 	};
 
 	const clearCache = async () => {
-		const clearOptionsPromise = SendCommand( 'wppic_clear_cache', { nonce } );
+		const clearOptionsPromise = SendCommand( action, { nonce } );
 		setClearPromise( clearOptionsPromise );
 		setClearing( true );
 		await clearOptionsPromise;

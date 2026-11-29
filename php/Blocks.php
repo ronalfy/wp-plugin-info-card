@@ -580,7 +580,6 @@ class Blocks {
 
 		$align                   = Functions::sanitize_attribute( $attributes, 'align', 'string' );
 		$horizontal_align        = Functions::sanitize_attribute( $attributes, 'horizontalAlign', 'string' );
-		$num_children            = Functions::sanitize_attribute( $attributes, 'numChildren', 'integer' );
 		$class_name              = Functions::sanitize_attribute( $attributes, 'className', 'string' );
 		$unique_id               = Functions::sanitize_attribute( $attributes, 'uniqueId', 'string' );
 		$col_gap                 = Functions::sanitize_attribute( $attributes, 'colGap', 'integer' );
@@ -609,7 +608,7 @@ class Blocks {
 			'align' . $align,
 			'horizontal-align-' . $horizontal_align,
 			'layout-' . $layout,
-			'cols-' . ( $num_children > 1 ? $cols : 1 ),
+			'cols-' . $cols,
 			'wppic-margin-spacing-' . $margin_spacing,
 			'wppic-margin-spacing-target-' . $margin_spacing_target,
 			$class_name,
@@ -618,16 +617,10 @@ class Blocks {
 		?>
 		<div class="<?php echo esc_attr( implode( ' ', $wrapper_classes ) ); ?>" id="<?php echo esc_attr( $unique_id ); ?>">
 			<style>
-				<?php
-				if ( $num_children > 1 ) {
-					?>
-					#<?php echo esc_attr( $unique_id ); ?> .wppic-github-info-card-grid {
-						column-gap: <?php echo esc_attr( $col_gap ); ?>px;
-						row-gap: <?php echo esc_attr( $row_gap ); ?>px;
-					}
-					<?php
+				#<?php echo esc_attr( $unique_id ); ?> .wppic-github-info-card-grid {
+					column-gap: <?php echo esc_attr( $col_gap ); ?>px;
+					row-gap: <?php echo esc_attr( $row_gap ); ?>px;
 				}
-				?>
 				#<?php echo esc_attr( $unique_id ); ?> {
 					--wppic-grid-col-gap: <?php echo esc_attr( $col_gap ); ?>px;
 					--wppic-grid-row-gap: <?php echo esc_attr( $row_gap ); ?>px;
@@ -677,36 +670,48 @@ class Blocks {
 		}
 
 		// Gather attributes from context.
-		$block_attributes                         = array();
-		$block_attributes['numChildren']          = $block->context['wppic/github-grid-numChildren'];
-		$block_attributes['cols']                 = $block->context['wppic/github-grid-cols'];
-		$block_attributes['colGap']               = $block->context['wppic/github-grid-colGap'];
-		$block_attributes['rowGap']               = $block->context['wppic/github-grid-rowGap'];
-		$block_attributes['marginSpacing']        = $block->context['wppic/github-grid-marginSpacing'];
-		$block_attributes['marginSpacingTarget']  = $block->context['wppic/github-grid-marginSpacingTarget'];
-		$block_attributes['backgroundColor']      = $block->context['wppic/github-grid-backgroundColor'];
-		$block_attributes['textColor']            = $block->context['wppic/github-grid-textColor'];
-		$block_attributes['iconColor']            = $block->context['wppic/github-grid-iconColor'];
-		$block_attributes['iconColorHover']       = $block->context['wppic/github-grid-iconColorHover'];
-		$block_attributes['borderColor']          = $block->context['wppic/github-grid-borderColor'];
-		$block_attributes['languageBgColor']      = $block->context['wppic/github-grid-languageBgColor'];
-		$block_attributes['languageTextColor']    = $block->context['wppic/github-grid-languageTextColor'];
-		$block_attributes['sponsorsColor']        = $block->context['wppic/github-grid-sponsorsColor'];
-		$block_attributes['buttonBgColor']        = $block->context['wppic/github-grid-buttonBgColor'];
-		$block_attributes['buttonBgColorHover']   = $block->context['wppic/github-grid-buttonBgColorHover'];
-		$block_attributes['buttonTextColor']      = $block->context['wppic/github-grid-buttonTextColor'];
-		$block_attributes['buttonTextColorHover'] = $block->context['wppic/github-grid-buttonTextColorHover'];
-		$block_attributes['layout']               = $block->context['wppic/github-grid-layout'];
-		$block_attributes['align']                = $block->context['wppic/github-grid-align'];
-		$block_attributes['uniqueId']             = $block->context['wppic/github-grid-uniqueId'];
-		$block_attributes['showTopBar']           = $block->context['wppic/github-grid-showTopBar'];
-		$block_attributes['showAuthorBar']        = $block->context['wppic/github-grid-showAuthorBar'];
-		$block_attributes['showStatsBar']         = $block->context['wppic/github-grid-showStatsBar'];
-		$block_attributes['showLastUpdated']      = $block->context['wppic/github-grid-showLastUpdated'];
-		$block_attributes['parentButtonType']     = $block->context['wppic/github-grid-buttonType'];
+		$block_attributes                        = array();
+		$block_attributes['numChildren']         = $block->context['wppic/github-grid-numChildren'];
+		$block_attributes['cols']                = $block->context['wppic/github-grid-cols'];
+		$block_attributes['colGap']              = $block->context['wppic/github-grid-colGap'];
+		$block_attributes['rowGap']              = $block->context['wppic/github-grid-rowGap'];
+		$block_attributes['marginSpacing']       = $block->context['wppic/github-grid-marginSpacing'];
+		$block_attributes['marginSpacingTarget'] = $block->context['wppic/github-grid-marginSpacingTarget'];
+		$card_class                              = isset( $attributes['className'] ) ? $attributes['className'] : '';
+		$uses_own_colors                         = is_string( $card_class ) && false !== strpos( $card_class, 'is-style-wppic-github-custom' );
+		if ( ! $uses_own_colors ) {
+			$block_attributes['backgroundColor']      = $block->context['wppic/github-grid-backgroundColor'];
+			$block_attributes['textColor']            = $block->context['wppic/github-grid-textColor'];
+			$block_attributes['iconColor']            = $block->context['wppic/github-grid-iconColor'];
+			$block_attributes['iconColorHover']       = $block->context['wppic/github-grid-iconColorHover'];
+			$block_attributes['borderColor']          = $block->context['wppic/github-grid-borderColor'];
+			$block_attributes['languageBgColor']      = $block->context['wppic/github-grid-languageBgColor'];
+			$block_attributes['languageTextColor']    = $block->context['wppic/github-grid-languageTextColor'];
+			$block_attributes['sponsorsColor']        = $block->context['wppic/github-grid-sponsorsColor'];
+			$block_attributes['buttonBgColor']        = $block->context['wppic/github-grid-buttonBgColor'];
+			$block_attributes['buttonBgColorHover']   = $block->context['wppic/github-grid-buttonBgColorHover'];
+			$block_attributes['buttonTextColor']      = $block->context['wppic/github-grid-buttonTextColor'];
+			$block_attributes['buttonTextColorHover'] = $block->context['wppic/github-grid-buttonTextColorHover'];
+		}
+		$block_attributes['layout']           = $block->context['wppic/github-grid-layout'];
+		$block_attributes['align']            = $block->context['wppic/github-grid-align'];
+		$block_attributes['showTopBar']       = $block->context['wppic/github-grid-showTopBar'];
+		$block_attributes['showAuthorBar']    = $block->context['wppic/github-grid-showAuthorBar'];
+		$block_attributes['showStatsBar']     = $block->context['wppic/github-grid-showStatsBar'];
+		$block_attributes['showLastUpdated']  = $block->context['wppic/github-grid-showLastUpdated'];
+		$block_attributes['parentButtonType'] = $block->context['wppic/github-grid-buttonType'];
 
 		// Now merge the attributes.
 		$attributes = array_merge( $attributes, $block_attributes );
+
+		// The shortcode reads "class". Keep a card theme here so it is not replaced by the grid.
+		$attributes['class'] = $card_class;
+
+		// An empty or grid-shared id lets the shortcode assign one for this card.
+		$grid_unique_id = isset( $block->context['wppic/github-grid-uniqueId'] ) ? (string) $block->context['wppic/github-grid-uniqueId'] : '';
+		if ( empty( $attributes['uniqueId'] ) || $attributes['uniqueId'] === $grid_unique_id ) {
+			unset( $attributes['uniqueId'] );
+		}
 
 		// Remove assetData from attributes.
 		unset( $attributes['assetData'] );
