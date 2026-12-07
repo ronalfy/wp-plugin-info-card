@@ -488,7 +488,7 @@ const Interface = ( props ) => {
 						<div className="wppic-admin-row">
 							<BaseControl
 								id="wppic-admin-plugin-banner-control"
-								help={ __( 'Select an Icon with dimensions 1544x720', 'wp-plugin-info-card' ) }
+								help={ __( 'Select an Icon with dimensions 1544x500', 'wp-plugin-info-card' ) }
 								label={ __( 'Upload a Plugin Banner', 'wp-plugin-info-card' ) }
 								className={
 									classnames( 'wppic-admin-input is-required',
@@ -530,7 +530,7 @@ const Interface = ( props ) => {
 												setValue( 'pluginBannerUrl', media.url );
 											} );
 										} }
-										help={ __( 'Select an Icon with dimensions 1544x720', 'wp-plugin-info-card' ) }
+										help={ __( 'Select an Icon with dimensions 1544x500', 'wp-plugin-info-card' ) }
 										disabled={ isFromRest }
 									>
 										{ __( 'Upload Banner Image', 'wp-plugin-info-card' ) }
