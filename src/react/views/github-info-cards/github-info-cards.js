@@ -194,25 +194,43 @@ const GitHubInfoCards = () => {
 		const hasTokenField = tokenValue.length > 0;
 		const cardsEnabled = !! getValues( 'enable_github_info_cards' );
 		if ( cardsEnabled && apiValid && hasTokenField ) {
+			const busy = saving || revoking;
 			return (
-				<Button
-					variant="primary"
-					isDestructive={ true }
-					className={ classnames(
-						'wppic__btn wppic__btn-secondary wppic__btn--icon-right',
-					) }
-					onClick={ () => {
-						onRevokeToken();
-					} }
-					disabled={ revoking }
-					icon={ () => (
-						revoking ? <Spinner /> : null
-					) }
-				>
-					{
-						revoking ? __( 'Revoking…', 'wp-plugin-info-card' ) : __( 'Revoke GitHub Token', 'wp-plugin-info-card' )
-					}
-				</Button>
+				<div className="wppic-admin-button-row">
+					<Button
+						type="submit"
+						variant="primary"
+						className={ classnames(
+							'wppic__btn wppic__btn-secondary wppic__btn--icon-right',
+						) }
+						disabled={ busy }
+						icon={ () => (
+							saving ? <Spinner /> : null
+						) }
+					>
+						{
+							saving ? __( 'Saving…', 'wp-plugin-info-card' ) : __( 'Save changes', 'wp-plugin-info-card' )
+						}
+					</Button>
+					<Button
+						variant="primary"
+						isDestructive={ true }
+						className={ classnames(
+							'wppic__btn wppic__btn-secondary wppic__btn--icon-right',
+						) }
+						onClick={ () => {
+							onRevokeToken();
+						} }
+						disabled={ busy }
+						icon={ () => (
+							revoking ? <Spinner /> : null
+						) }
+					>
+						{
+							revoking ? __( 'Revoking…', 'wp-plugin-info-card' ) : __( 'Revoke GitHub Token', 'wp-plugin-info-card' )
+						}
+					</Button>
+				</div>
 			);
 		}
 		const authenticating = cardsEnabled && hasTokenField;

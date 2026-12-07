@@ -120,6 +120,14 @@ class GitHub_Info_Cards {
 			return;
 		}
 
+		// The settings form posts the masked placeholder once a token is saved.
+		// Keep the stored token and persist cache expiration and the enable flag.
+		if ( false !== strpos( $github_info_cards_token, '*' ) ) {
+			Options::update_options( $options );
+			wp_send_json_success( $this->get_sanitized_options() );
+			return;
+		}
+
 		// An empty token uses public requests. A token is optional.
 		$options['github_info_cards_token']           = $github_info_cards_token;
 		$options['github_info_cards_unauthenticated'] = false;
