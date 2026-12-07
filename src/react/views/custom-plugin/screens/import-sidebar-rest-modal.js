@@ -82,11 +82,20 @@ const ImportSidebarRestModal = ( props ) => {
 			await fetchPlugin();
 		} else {
 			setStatusMessage( '' );
-			if ( response.status === 400 ) {
-				setSyncError( __( 'REST API Path unreachable. It may be disabled or blocked by a firewall or proxy.', 'wp-plugin-info-card' ) );
-			} else {
-				setSyncError( __( 'Error syncing plugin data.', 'wp-plugin-info-card' ) + ' ' + response.statusText );
+			let message = sprintf(
+				/* translators: %s: HTTP status text. */
+				__( 'Error syncing plugin data. %s', 'wp-plugin-info-card' ),
+				response.statusText || String( response.status ),
+			);
+			try {
+				const data = await response.json();
+				if ( data && 'string' === typeof data.message && data.message ) {
+					message = data.message;
+				}
+			} catch ( error ) {
+				// The response was not JSON, so keep the status text.
 			}
+			setSyncError( message );
 			setIsSyncing( false );
 		}
 	};
@@ -138,7 +147,7 @@ const ImportSidebarRestModal = ( props ) => {
 										{ __( 'Cancel', 'wp-plugin-info-card' ) }
 									</Button>
 								</div>
-							</>	
+							</>
 						)
 					}
 					{

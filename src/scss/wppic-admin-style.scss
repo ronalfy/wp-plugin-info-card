@@ -1475,6 +1475,54 @@ p.wppic-admin-header-description {
 	}
 }
 
+.wppic-screenshot-repeater {
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+
+	&__count {
+		margin: 4px 0 0;
+		font-weight: 600;
+	}
+
+	&__row {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 16px;
+		margin: 0;
+		padding: 0 0 8px;
+	}
+
+	&__preview {
+		display: block;
+		width: 320px !important;
+		max-width: 100% !important;
+		height: 180px !important;
+		object-fit: cover;
+		border: 1px solid #ddd;
+		background: #f6f7f7;
+		float: none;
+	}
+
+	&__actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+		width: auto;
+		margin: 0;
+
+		.components-button {
+			margin: 0;
+		}
+	}
+
+	&__add {
+		margin-top: 4px;
+	}
+}
+
 .wppic-admin-button-row {
 	width: 100%;
 

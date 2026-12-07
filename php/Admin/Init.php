@@ -54,6 +54,7 @@ class Init {
 		add_action( 'wp_ajax_wppic_save_custom_plugin_advanced_options', array( $this, 'ajax_save_custom_plugin_advanced_options' ) );
 		add_action( 'wp_ajax_wppic_detach_custom_plugin_from_rest', array( $this, 'ajax_detach_custom_plugin_from_rest' ) );
 		add_action( 'wp_ajax_wppic_delete_plugin', array( $this, 'ajax_delete_plugin' ) );
+		add_action( 'wp_ajax_wppic_retry_plugin_screenshots', array( $this, 'ajax_retry_plugin_screenshots' ) );
 
 		// Init tabs.
 		new Tabs\Main();
@@ -308,6 +309,9 @@ class Init {
 		$item_content['isFromRest']         = (bool) get_post_meta( $custom_plugin->ID, 'isFromRest', true );
 		$item_content['restApiDataVersion'] = absint( get_post_meta( $custom_plugin->ID, 'restApiDataVersion', true ) );
 		$item_content['restApiUrl']         = esc_url_raw( get_post_meta( $custom_plugin->ID, 'restApiUrl', true ) );
+		$item_content['screenshots']        = Import_Export::get_stored_screenshots( $custom_plugin->ID );
+		$item_content['screenshotsPending'] = Import_Export::get_pending_screenshot_count( $custom_plugin->ID );
+		$item_content['screenshotsFailed']  = Import_Export::get_failed_screenshots( $custom_plugin->ID );
 		$return                             = array(
 			'id'        => absint( $custom_plugin->ID ),
 			'title'     => sanitize_text_field( $custom_plugin->post_title ),
@@ -436,6 +440,17 @@ class Init {
 				$form_data
 			)
 		);
+		// qs.stringify() omits empty arrays, so a missing list is not a clear request.
+		// screenshotsEdited is a scalar and is sent even when the list is empty.
+		$screenshots_edited = ! empty( $form_data['screenshotsEdited'] );
+		$screenshot_rows    = array();
+		if ( $screenshots_edited ) {
+			$screenshot_rows = ( isset( $form_data['screenshots'] ) && is_array( $form_data['screenshots'] ) ) ? $form_data['screenshots'] : array();
+		}
+		unset( $form_data['screenshots'] );
+		unset( $form_data['screenshotsPending'] );
+		unset( $form_data['screenshotsEdited'] );
+		unset( $form_data['screenshotsFailed'] );
 
 		$maybe_custom_plugin_post = get_posts(
 			array(
@@ -494,6 +509,12 @@ class Init {
 			set_post_thumbnail( $post_id, $form_data['pluginIconId'] );
 		}
 
+		// REST imports own the screenshot list. A local screenshot edit replaces it.
+		// Title-only saves leave the download queue and its cron event alone.
+		if ( $screenshots_edited && ! is_wp_error( $post_id ) && $post_id && ! (bool) get_post_meta( $post_id, 'isFromRest', true ) ) {
+			Import_Export::save_local_plugin_screenshots( $post_id, $screenshot_rows );
+		}
+
 		/**
 		 * Action: wppic_after_save_custom_plugin.
 		 *
@@ -510,6 +531,52 @@ class Init {
 				'type'        => 'success',
 				'dismissable' => true,
 				'postId'      => $post_id,
+			)
+		);
+	}
+
+	/**
+	 * Retry failed screenshot downloads for an existing custom plugin.
+	 *
+	 * This does not reimport the plugin file and does not check the slug.
+	 */
+	public function ajax_retry_plugin_screenshots() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$nonce   = sanitize_text_field( filter_input( INPUT_POST, 'nonce', FILTER_DEFAULT ) );
+		$post_id = absint( filter_input( INPUT_POST, 'postId', FILTER_DEFAULT ) );
+		if ( ! wp_verify_nonce( $nonce, 'wppic-save-custom-plugin' ) ) {
+			wp_send_json_error(
+				array(
+					'message'     => __( 'Nonce verification failed', 'wp-plugin-info-card' ),
+					'type'        => 'error',
+					'dismissable' => true,
+				)
+			);
+		}
+
+		$post = get_post( $post_id );
+		if ( ! $post || 'wppic_custom_plugins' !== $post->post_type ) {
+			wp_send_json_error(
+				array(
+					'message'     => __( 'Custom plugin not found', 'wp-plugin-info-card' ),
+					'type'        => 'error',
+					'dismissable' => true,
+				)
+			);
+		}
+
+		$errors = Import_Export::retry_failed_screenshots( $post_id );
+		wp_send_json_success(
+			array(
+				'message'            => __( 'Screenshot retry finished', 'wp-plugin-info-card' ),
+				'type'               => 'success',
+				'dismissable'        => true,
+				'errors'             => $errors,
+				'screenshots'        => Import_Export::get_stored_screenshots( $post_id ),
+				'screenshotsPending' => Import_Export::get_pending_screenshot_count( $post_id ),
+				'screenshotsFailed'  => Import_Export::get_failed_screenshots( $post_id ),
 			)
 		);
 	}

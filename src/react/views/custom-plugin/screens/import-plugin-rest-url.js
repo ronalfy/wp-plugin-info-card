@@ -5,7 +5,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { useForm, Controller, useWatch, useFormState } from 'react-hook-form';
 import { isURL } from '@wordpress/url';
 import Notice from '../../../components/Notice';
-import { Download, X, Check} from 'lucide-react';
+import { Download, X, Check } from 'lucide-react';
 
 const ImportPluginRestUrl = ( props ) => {
 	const [ importing, setImporting ] = useState( false );
@@ -36,12 +36,12 @@ const ImportPluginRestUrl = ( props ) => {
 	 *
 	 * @param {Object} formData contains the form data.
 	 */
-	const onSubmit = async ( formData) => {
+	const onSubmit = async ( formData ) => {
 		setImporting( true );
 
 		const formDataObj = new FormData();
 		formDataObj.append( 'restUrl', formData.restUrl );
-		
+
 		const response = await fetch( wppicAdminCustomPlugin.importPluginRestUrl, {
 			method: 'POST',
 			body: formDataObj,
@@ -78,11 +78,24 @@ const ImportPluginRestUrl = ( props ) => {
 				props.onClose();
 			}, 3000 );
 		} else {
-			setError( 'restUrl', { message: __( 'Error fetching data from Remote REST API.', 'wp-plugin-info-card' ) } );
+			let message = sprintf(
+				/* translators: %d: HTTP status code. */
+				__( 'Error fetching data from the remote REST API (HTTP %d).', 'wp-plugin-info-card' ),
+				response.status,
+			);
+			try {
+				const data = await response.json();
+				if ( data && 'string' === typeof data.message && data.message ) {
+					message = data.message;
+				}
+			} catch ( error ) {
+				// The response was not JSON, so keep the status code.
+			}
+			setError( 'restUrl', { message } );
 		}
 		setImporting( false );
 	};
-	
+
 	return (
 		<>
 			<div className="wppic-import-plugin-rest-url">
@@ -159,7 +172,7 @@ const ImportPluginRestUrl = ( props ) => {
 				</form>
 			</div>
 		</>
-	)
+	);
 };
 
 export default ImportPluginRestUrl;

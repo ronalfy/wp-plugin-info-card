@@ -12,6 +12,7 @@ import Notice from '../../../components/Notice';
 import SaveCustomPluginButtons from '../../../components/SaveCustomPluginButtons';
 import ImportSidebarRest from './import-sidebar-rest';
 import ImportSidebarDeletePlugin from './import-sidebar-delete-plugin';
+import ScreenshotRepeater from './screenshot-repeater';
 
 import {
 	TextControl,
@@ -206,6 +207,10 @@ const Interface = ( props ) => {
 			enableRestApi: escapeEditableHTML( data.enableRestApi || 'false' ),
 			restApiPasscode: escapeEditableHTML( data.restApiPasscode || wppicAdminCustomPlugin.tempPasscode ),
 			restApiDataVersion: data.restApiDataVersion || 1,
+			screenshots: Array.isArray( data.screenshots ) ? data.screenshots : [],
+			screenshotsPending: Number( data.screenshotsPending ) || 0,
+			screenshotsFailed: Array.isArray( data.screenshotsFailed ) ? data.screenshotsFailed : [],
+			screenshotsEdited: '0',
 		},
 	} );
 	const formValues = useWatch( { control } );
@@ -224,6 +229,38 @@ const Interface = ( props ) => {
 	const onSubmit = ( formData ) => {
 	};
 
+	const [ retryingScreenshots, setRetryingScreenshots ] = useState( false );
+	const [ screenshotRetryNotice, setScreenshotRetryNotice ] = useState( '' );
+
+	/**
+	 * Download failed screenshots again for this plugin.
+	 */
+	const retryFailedScreenshots = async () => {
+		const postId = Number( getValues( 'post_id' ) ) || 0;
+		if ( ! postId ) {
+			return;
+		}
+		setRetryingScreenshots( true );
+		setScreenshotRetryNotice( '' );
+		const response = await SendCommand( 'wppic_retry_plugin_screenshots', {
+			nonce: getValues( 'nonce' ),
+			postId,
+		} );
+		const payload = response?.data;
+		if ( payload?.success ) {
+			setValue( 'screenshots', Array.isArray( payload.data?.screenshots ) ? payload.data.screenshots : [] );
+			setValue( 'screenshotsPending', Number( payload.data?.screenshotsPending ) || 0 );
+			setValue( 'screenshotsFailed', Array.isArray( payload.data?.screenshotsFailed ) ? payload.data.screenshotsFailed : [] );
+			const retryErrors = Array.isArray( payload.data?.errors ) ? payload.data.errors.filter( Boolean ) : [];
+			if ( retryErrors.length > 0 ) {
+				setScreenshotRetryNotice( retryErrors.join( ' ' ) );
+			}
+		} else if ( payload?.data?.message ) {
+			setScreenshotRetryNotice( payload.data.message );
+		}
+		setRetryingScreenshots( false );
+	};
+
 	useEffect( () => {
 		if ( Object.keys( props.data ).length > 0 ) {
 			setIsEditing( true );
@@ -231,6 +268,7 @@ const Interface = ( props ) => {
 			setData( props.data );
 			reset( props.data );
 			setValue( 'nonce', escapeEditableHTML( wppicAdminCustomPlugin.saveNonce ) );
+			setValue( 'screenshotsEdited', '0' );
 			setLoading( false );
 		} else {
 			// No data probably.
@@ -488,7 +526,7 @@ const Interface = ( props ) => {
 						<div className="wppic-admin-row">
 							<BaseControl
 								id="wppic-admin-plugin-banner-control"
-								help={ __( 'Select an Icon with dimensions 1544x720', 'wp-plugin-info-card' ) }
+								help={ __( 'Select an Icon with dimensions 1544x500', 'wp-plugin-info-card' ) }
 								label={ __( 'Upload a Plugin Banner', 'wp-plugin-info-card' ) }
 								className={
 									classnames( 'wppic-admin-input is-required',
@@ -530,7 +568,7 @@ const Interface = ( props ) => {
 												setValue( 'pluginBannerUrl', media.url );
 											} );
 										} }
-										help={ __( 'Select an Icon with dimensions 1544x720', 'wp-plugin-info-card' ) }
+										help={ __( 'Select an Icon with dimensions 1544x500', 'wp-plugin-info-card' ) }
 										disabled={ isFromRest }
 									>
 										{ __( 'Upload Banner Image', 'wp-plugin-info-card' ) }
@@ -551,6 +589,34 @@ const Interface = ( props ) => {
 									) }
 								</div>
 							</BaseControl>
+						</div>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row">
+						{ __( 'Screenshots', 'wp-plugin-info-card' ) }
+					</th>
+					<td>
+						<div className="wppic-admin-row">
+							<Controller
+								control={ control }
+								name="screenshots"
+								render={ ( { field } ) => (
+									<ScreenshotRepeater
+										screenshots={ field.value }
+										pendingCount={ formValues?.screenshotsPending }
+										failed={ formValues?.screenshotsFailed }
+										retryNotice={ screenshotRetryNotice }
+										retrying={ retryingScreenshots }
+										disabled={ isFromRest }
+										onChange={ ( next ) => {
+											field.onChange( Array.isArray( next ) ? next : [] );
+											setValue( 'screenshotsEdited', '1' );
+										} }
+										onRetry={ Number( formValues?.post_id ) > 0 ? retryFailedScreenshots : null }
+									/>
+								) }
+							/>
 						</div>
 					</td>
 				</tr>
