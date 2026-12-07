@@ -1390,6 +1390,7 @@ class Functions {
 			'jpg',
 			'gif',
 			'png',
+			'webp',
 		);
 		/**
 		 * Filter the valid file extensions for the photo block.

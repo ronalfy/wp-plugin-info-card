@@ -714,6 +714,95 @@ class Import_Export {
 	}
 
 	/**
+	 * Explain a failed request for a remote plugin export.
+	 *
+	 * @param array|\WP_Error $response Response from wp_safe_remote_get().
+	 * @return \WP_REST_Response Error response for the import screen.
+	 */
+	private static function remote_rest_failure_response( $response ) {
+		if ( is_wp_error( $response ) ) {
+			return new \WP_REST_Response(
+				array(
+					'message' => sprintf(
+						/* translators: %s: transport error message. */
+						__( 'Could not reach the remote REST API: %s', 'wp-plugin-info-card' ),
+						$response->get_error_message()
+					),
+				),
+				400
+			);
+		}
+
+		$code           = (int) wp_remote_retrieve_response_code( $response );
+		$body           = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		$remote_code    = '';
+		$remote_message = '';
+		if ( is_array( $body ) ) {
+			if ( isset( $body['code'] ) && is_string( $body['code'] ) ) {
+				$remote_code = sanitize_key( $body['code'] );
+			}
+			if ( isset( $body['message'] ) && is_string( $body['message'] ) ) {
+				$remote_message = sanitize_text_field( $body['message'] );
+			}
+		}
+
+		if ( 'rest_no_route' === $remote_code ) {
+			$message = __( 'That URL is not a plugin export endpoint. On the source site, open Custom Plugin Cards, then Advanced Settings, and turn on Enable REST API. Then enable REST for this plugin and copy the URL again.', 'wp-plugin-info-card' );
+		} elseif ( 'wppic_plugin_json_unavailable' === $remote_code ) {
+			$message = __( 'The source site refused this plugin export. Check the passcode, and confirm REST is enabled for this plugin.', 'wp-plugin-info-card' );
+		} elseif ( $remote_message ) {
+			$message = sprintf(
+				/* translators: 1: HTTP status code, 2: message from the remote site. */
+				__( 'The remote REST API returned HTTP %1$d: %2$s', 'wp-plugin-info-card' ),
+				$code,
+				$remote_message
+			);
+		} else {
+			$message = sprintf(
+				/* translators: %d: HTTP status code. */
+				__( 'The remote REST API returned HTTP %d.', 'wp-plugin-info-card' ),
+				$code
+			);
+		}
+
+		return new \WP_REST_Response( array( 'message' => $message ), 400 );
+	}
+
+	/**
+	 * Read a remote plugin export, or return an error response.
+	 *
+	 * @param array|\WP_Error $response Response from wp_safe_remote_get().
+	 * @return array|\WP_REST_Response Export payload, or an error response.
+	 */
+	private static function remote_plugin_export_payload( $response ) {
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return self::remote_rest_failure_response( $response );
+		}
+
+		$payload = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		if ( ! is_array( $payload ) || ! isset( $payload['checksum'], $payload['items'] ) || ! is_array( $payload['items'] ) ) {
+			return new \WP_REST_Response(
+				array(
+					'message' => __( 'The remote URL did not return a plugin export.', 'wp-plugin-info-card' ),
+				),
+				400
+			);
+		}
+
+		$payload_checksum = 'sha256:' . hash( 'sha256', wp_json_encode( $payload['items'] ) );
+		if ( ! is_string( $payload['checksum'] ) || ! hash_equals( $payload_checksum, $payload['checksum'] ) ) {
+			return new \WP_REST_Response(
+				array(
+					'message' => __( 'The remote plugin export failed its checksum check.', 'wp-plugin-info-card' ),
+				),
+				400
+			);
+		}
+
+		return $payload;
+	}
+
+	/**
 	 * Handle the import of custom plugins from a REST API URL.
 	 *
 	 * @param WP_REST_Request $request The request object.
@@ -724,24 +813,12 @@ class Import_Export {
 		$rest_url = $params['restUrl'];
 
 		$response = wp_safe_remote_get( esc_url_raw( $rest_url ) );
-		if ( is_wp_error( $response ) ) {
-			return new \WP_REST_Response( array( 'message' => 'Error fetching data from REST API. This request could have been blocked by a firewall or proxy.' ), 400 );
+		$payload  = self::remote_plugin_export_payload( $response );
+		if ( $payload instanceof \WP_REST_Response ) {
+			return $payload;
 		}
 
-		// Check error status code.
-		if ( wp_remote_retrieve_response_code( $response ) !== 200 ) {
-			return new \WP_REST_Response( array( 'message' => 'Error fetching data from REST API. Invalid response code: ' . wp_remote_retrieve_response_code( $response ) ), 400 );
-		}
-
-		$payload = json_decode( $response['body'], true );
-
-		$checksum         = $payload['checksum'];
-		$items            = $payload['items'];
-		$payload_checksum = 'sha256:' . hash( 'sha256', json_encode( $items ) );
-
-		if ( $checksum !== $payload_checksum ) {
-			return new \WP_REST_Response( array( 'message' => 'Checksum mismatch' ), 400 );
-		}
+		$items = $payload['items'];
 
 		// Store all errors here that are non-fatal and can be returned to the user.
 		$errors       = array();
@@ -867,24 +944,12 @@ class Import_Export {
 		}
 
 		$response = wp_safe_remote_get( esc_url_raw( $rest_url ) );
-		if ( is_wp_error( $response ) ) {
-			return new \WP_REST_Response( array( 'message' => 'Error fetching data from REST API. This request could have been blocked by a firewall or proxy.' ), 400 );
+		$payload  = self::remote_plugin_export_payload( $response );
+		if ( $payload instanceof \WP_REST_Response ) {
+			return $payload;
 		}
 
-		// Check error status code.
-		if ( wp_remote_retrieve_response_code( $response ) !== 200 ) {
-			return new \WP_REST_Response( array( 'message' => 'Error fetching data from REST API. Invalid response code: ' . wp_remote_retrieve_response_code( $response ) ), 400 );
-		}
-
-		$payload = json_decode( $response['body'], true );
-
-		$checksum         = $payload['checksum'];
-		$items            = $payload['items'];
-		$payload_checksum = 'sha256:' . hash( 'sha256', json_encode( $items ) );
-
-		if ( $checksum !== $payload_checksum ) {
-			return new \WP_REST_Response( array( 'message' => 'Checksum mismatch' ), 400 );
-		}
+		$items = $payload['items'];
 
 		// Store all errors here that are non-fatal and can be returned to the user.
 		$errors       = array();
@@ -1107,22 +1172,23 @@ class Import_Export {
 	 * @return int|WP_Error The attachment ID or WP_Error.
 	 */
 	private static function sideload_image( $url ) {
-		// Check file extension.
-		$extension = pathinfo( $url, PATHINFO_EXTENSION );
+		$path      = (string) wp_parse_url( $url, PHP_URL_PATH );
+		$extension = strtolower( (string) pathinfo( $path, PATHINFO_EXTENSION ) );
 
-		// Strip all query vars from extension.
-		$extension = explode( '?', $extension );
-		$extension = $extension[0];
-
-		// Start testing.
 		if ( ! $extension ) {
-			// translators: %s is the file extension.
 			return new \WP_Error( 'invalid_url', __( 'File extension not found.', 'wp-plugin-info-card' ), array( 'status' => 400 ) );
 		}
 		$valid_extensions = Functions::get_supported_file_extensions();
 		if ( ! in_array( $extension, $valid_extensions, true ) ) {
-			// translators: %s is the file extension.
-			return new \WP_Error( 'invalid_url', __( 'Invalid file extension.', 'wp-plugin-info-card' ), array( 'status' => 400 ) );
+			return new \WP_Error(
+				'invalid_url',
+				sprintf(
+					/* translators: %s is the file extension. */
+					__( 'Invalid file extension: %s.', 'wp-plugin-info-card' ),
+					$extension
+				),
+				array( 'status' => 400 )
+			);
 		}
 
 		// Get the file.
