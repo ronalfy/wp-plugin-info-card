@@ -308,6 +308,8 @@ class Init {
 		$item_content['isFromRest']         = (bool) get_post_meta( $custom_plugin->ID, 'isFromRest', true );
 		$item_content['restApiDataVersion'] = absint( get_post_meta( $custom_plugin->ID, 'restApiDataVersion', true ) );
 		$item_content['restApiUrl']         = esc_url_raw( get_post_meta( $custom_plugin->ID, 'restApiUrl', true ) );
+		$item_content['screenshots']        = Import_Export::get_stored_screenshots( $custom_plugin->ID );
+		$item_content['screenshotsPending'] = Import_Export::get_pending_screenshot_count( $custom_plugin->ID );
 		$return                             = array(
 			'id'        => absint( $custom_plugin->ID ),
 			'title'     => sanitize_text_field( $custom_plugin->post_title ),
@@ -436,6 +438,9 @@ class Init {
 				$form_data
 			)
 		);
+		$screenshot_rows = $form_data['screenshots'] ?? array();
+		unset( $form_data['screenshots'] );
+		unset( $form_data['screenshotsPending'] );
 
 		$maybe_custom_plugin_post = get_posts(
 			array(
@@ -492,6 +497,11 @@ class Init {
 		// Save icon as featured image.
 		if ( isset( $form_data['pluginIconId'] ) && $form_data['pluginIconId'] ) {
 			set_post_thumbnail( $post_id, $form_data['pluginIconId'] );
+		}
+
+		// REST imports own the screenshot list. A local edit replaces it.
+		if ( ! is_wp_error( $post_id ) && $post_id && ! (bool) get_post_meta( $post_id, 'isFromRest', true ) ) {
+			Import_Export::save_local_plugin_screenshots( $post_id, $screenshot_rows );
 		}
 
 		/**

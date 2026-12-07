@@ -1225,6 +1225,46 @@ class Functions {
 	}
 
 	/**
+	 * Screenshot sizes for a custom plugin's stored attachments.
+	 *
+	 * @param int $post_id Custom plugin post ID.
+	 *
+	 * @return array Screenshot rows keyed by display order.
+	 */
+	private static function format_custom_plugin_screenshots( $post_id ) {
+		$images = array();
+		$order  = 1;
+		foreach ( Import_Export::get_stored_screenshots( $post_id ) as $shot ) {
+			$attachment_id = absint( $shot['id'] ?? 0 );
+			if ( ! $attachment_id || ! wp_attachment_is_image( $attachment_id ) ) {
+				continue;
+			}
+			$full = wp_get_attachment_image_src( $attachment_id, 'full' );
+			if ( empty( $full[0] ) ) {
+				continue;
+			}
+			$thumbnail = wp_get_attachment_image_src( $attachment_id, 'thumbnail' );
+			$medium    = wp_get_attachment_image_src( $attachment_id, 'medium' );
+			$large     = wp_get_attachment_image_src( $attachment_id, 'large' );
+			$caption   = (string) get_post_field( 'post_excerpt', $attachment_id );
+			$alt       = (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
+			if ( '' === $alt ) {
+				$alt = $caption;
+			}
+			$images[ $order ] = array(
+				'thumbnail' => ! empty( $thumbnail[0] ) ? $thumbnail[0] : $full[0],
+				'medium'    => ! empty( $medium[0] ) ? $medium[0] : $full[0],
+				'large'     => ! empty( $large[0] ) ? $large[0] : $full[0],
+				'full'      => $full[0],
+				'caption'   => $caption,
+				'alt'       => $alt,
+			);
+			++$order;
+		}
+		return $images;
+	}
+
+	/**
 	 * Retrieve plugin screenshots, while checking if they exist locally.
 	 *
 	 * @param string $slug  Plugin slug to retrieve screenshots for.
@@ -1241,6 +1281,14 @@ class Functions {
 			if ( false !== $cached_data ) {
 				return $cached_data;
 			}
+		}
+
+		// Custom plugins store their own screenshots and do not use WordPress.org.
+		$custom_plugin = get_page_by_path( sanitize_title( $slug ), OBJECT, 'wppic_custom_plugins' );
+		if ( $custom_plugin instanceof \WP_Post ) {
+			$images = self::format_custom_plugin_screenshots( $custom_plugin->ID );
+			set_transient( $transient_key, $images, HOUR_IN_SECONDS * 12 );
+			return $images;
 		}
 
 		// Get the plugin.

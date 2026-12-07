@@ -12,6 +12,7 @@ import Notice from '../../../components/Notice';
 import SaveCustomPluginButtons from '../../../components/SaveCustomPluginButtons';
 import ImportSidebarRest from './import-sidebar-rest';
 import ImportSidebarDeletePlugin from './import-sidebar-delete-plugin';
+import ScreenshotRepeater from './screenshot-repeater';
 
 import {
 	TextControl,
@@ -206,6 +207,8 @@ const Interface = ( props ) => {
 			enableRestApi: escapeEditableHTML( data.enableRestApi || 'false' ),
 			restApiPasscode: escapeEditableHTML( data.restApiPasscode || wppicAdminCustomPlugin.tempPasscode ),
 			restApiDataVersion: data.restApiDataVersion || 1,
+			screenshots: Array.isArray( data.screenshots ) ? data.screenshots : [],
+			screenshotsPending: Number( data.screenshotsPending ) || 0,
 		},
 	} );
 	const formValues = useWatch( { control } );
@@ -551,6 +554,27 @@ const Interface = ( props ) => {
 									) }
 								</div>
 							</BaseControl>
+						</div>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row">
+						{ __( 'Screenshots', 'wp-plugin-info-card' ) }
+					</th>
+					<td>
+						<div className="wppic-admin-row">
+							<Controller
+								control={ control }
+								name="screenshots"
+								render={ ( { field } ) => (
+									<ScreenshotRepeater
+										screenshots={ field.value }
+										pendingCount={ formValues?.screenshotsPending }
+										disabled={ isFromRest }
+										onChange={ field.onChange }
+									/>
+								) }
+							/>
 						</div>
 					</td>
 				</tr>

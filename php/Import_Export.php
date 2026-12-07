@@ -43,7 +43,33 @@ class Import_Export {
 		'downloaded',
 		'activeInstalls',
 		'lastUpdated',
+		'screenshots',
 	);
+
+	/**
+	 * Published screenshot attachments. Each item is id and url.
+	 */
+	const SCREENSHOTS_META = 'wppic_plugin_screenshots';
+
+	/**
+	 * Remote screenshot URLs still waiting to download.
+	 */
+	const SCREENSHOTS_PENDING_META = 'wppic_plugin_screenshots_pending';
+
+	/**
+	 * Screenshots downloaded for a replacement set, not yet published.
+	 */
+	const SCREENSHOTS_INCOMING_META = 'wppic_plugin_screenshots_incoming';
+
+	/**
+	 * Cron hook that continues a screenshot download queue.
+	 */
+	const SCREENSHOT_CRON_HOOK = 'wppic_sideload_plugin_screenshots';
+
+	/**
+	 * Maximum screenshots stored for one custom plugin.
+	 */
+	const SCREENSHOT_LIMIT = 16;
 
 	/**
 	 * Setup the REST routes for the import/export.
@@ -140,6 +166,7 @@ class Import_Export {
 
 		// For updating plugin data from REST API.
 		add_action( 'wppic_rest_api_update_plugin_data', array( __CLASS__, 'cron_rest_api_update_plugin_data' ) );
+		add_action( self::SCREENSHOT_CRON_HOOK, array( __CLASS__, 'cron_sideload_plugin_screenshots' ) );
 	}
 
 	/**
@@ -197,7 +224,8 @@ class Import_Export {
 				continue;
 			}
 
-			$item = Functions::sanitize_array_recursive( $item );
+			$item            = Functions::sanitize_array_recursive( $item );
+			$raw_screenshots = array_key_exists( 'screenshots', $item ) ? $item['screenshots'] : null;
 
 			// Get the plugin's image version.
 			$remote_plugin_image_version = absint( $item['version'] ?? 0 );
@@ -239,9 +267,13 @@ class Import_Export {
 				if ( ! is_wp_error( $plugin_icon_url_id ) && $plugin_icon_url_id ) {
 					set_post_thumbnail( $post_id, $plugin_icon_url_id );
 				}
+				self::queue_plugin_screenshots( $post_id, $raw_screenshots );
 			}
 
 			++$current_item;
+
+			// Screenshots are stored as attachment meta, not in the plugin JSON.
+			unset( $item['screenshots'] );
 
 			// Reconcile with fields.
 			$item = array_intersect_key( $item, array_flip( self::$fields ) );
@@ -401,8 +433,8 @@ class Import_Export {
 			);
 		}
 
-		// Set screenshots.
-		$existing_data['screenshots'] = array();
+		// Set screenshots. An empty list keeps the carousel hidden.
+		$existing_data['screenshots'] = self::get_screenshot_api_list( $custom_plugin->ID );
 		$existing_data['ratings']     = esc_attr( $custom_plugin_data['rating'] );
 
 		// Set reviews url.
@@ -762,6 +794,9 @@ class Import_Export {
 
 			++$current_item;
 
+			$raw_screenshots = array_key_exists( 'screenshots', $item ) ? $item['screenshots'] : null;
+			unset( $item['screenshots'] );
+
 			// Reconcile with fields.
 			$item = array_intersect_key( $item, array_flip( self::$fields ) );
 
@@ -801,6 +836,7 @@ class Import_Export {
 				update_post_meta( $post_id, 'isFromRest', true );
 				update_post_meta( $post_id, 'restApiUrl', esc_url_raw( $rest_url ) );
 				update_post_meta( $post_id, 'restApiDataVersion', absint( $item['restApiDataVersion'] ?? 0 ) );
+				$errors = array_merge( $errors, self::queue_plugin_screenshots( $post_id, $raw_screenshots ) );
 			}
 		}
 
@@ -900,6 +936,9 @@ class Import_Export {
 
 			++$current_item;
 
+			$raw_screenshots = array_key_exists( 'screenshots', $item ) ? $item['screenshots'] : null;
+			unset( $item['screenshots'] );
+
 			// Reconcile with fields.
 			$item = array_intersect_key( $item, array_flip( self::$fields ) );
 
@@ -939,6 +978,7 @@ class Import_Export {
 
 				// Clear WPPIC Transient for plugin.
 				delete_transient( sanitize_key( 'wppic_plugin_' . preg_replace( '/\-/', '_', $slug ) ) );
+				$errors = array_merge( $errors, self::queue_plugin_screenshots( $post_id, $raw_screenshots ) );
 			}
 		}
 
@@ -1022,6 +1062,9 @@ class Import_Export {
 
 			++$current_item;
 
+			$raw_screenshots = array_key_exists( 'screenshots', $item ) ? $item['screenshots'] : null;
+			unset( $item['screenshots'] );
+
 			// Reconcile with fields.
 			$item = array_intersect_key( $item, array_flip( self::$fields ) );
 
@@ -1043,6 +1086,7 @@ class Import_Export {
 				if ( ! is_wp_error( $plugin_icon_url_id ) && $plugin_icon_url_id ) {
 					set_post_thumbnail( $post_id, $plugin_icon_url_id );
 				}
+				$errors = array_merge( $errors, self::queue_plugin_screenshots( $post_id, $raw_screenshots ) );
 			}
 		}
 
@@ -1167,7 +1211,8 @@ class Import_Export {
 			}
 
 			// Reconcile with fields.
-			$custom_plugin_data = array_intersect_key( $custom_plugin_data, array_flip( self::$fields ) );
+			$custom_plugin_data                = array_intersect_key( $custom_plugin_data, array_flip( self::$fields ) );
+			$custom_plugin_data['screenshots'] = self::get_screenshot_export_urls( $plugin_id );
 
 			$items_for_export[] = $custom_plugin_data;
 		}
@@ -1182,5 +1227,327 @@ class Import_Export {
 		$payload['checksum'] = 'sha256:' . hash( 'sha256', json_encode( $payload['items'] ) );
 
 		return $payload;
+	}
+
+	/**
+	 * Published screenshot attachments for a custom plugin.
+	 *
+	 * @param int $post_id Custom plugin post ID.
+	 *
+	 * @return array List of id and url pairs.
+	 */
+	public static function get_stored_screenshots( $post_id ) {
+		return self::sanitize_stored_screenshots( self::get_meta_list( $post_id, self::SCREENSHOTS_META ) );
+	}
+
+	/**
+	 * How many remote screenshots are still queued.
+	 *
+	 * @param int $post_id Custom plugin post ID.
+	 *
+	 * @return int Pending URL count.
+	 */
+	public static function get_pending_screenshot_count( $post_id ) {
+		return count( self::normalize_screenshot_urls( self::get_meta_list( $post_id, self::SCREENSHOTS_PENDING_META ) ) );
+	}
+
+	/**
+	 * Screenshot list for the plugin info payload.
+	 *
+	 * @param int $post_id Custom plugin post ID.
+	 *
+	 * @return array Screenshot src and caption pairs, keyed from 1.
+	 */
+	public static function get_screenshot_api_list( $post_id ) {
+		$list = array();
+		foreach ( self::get_stored_screenshots( $post_id ) as $shot ) {
+			$attachment_id = absint( $shot['id'] );
+			$caption       = $attachment_id ? (string) get_post_field( 'post_excerpt', $attachment_id ) : '';
+			$list[]        = array(
+				'src'     => esc_url_raw( $shot['url'] ),
+				'caption' => sanitize_text_field( $caption ),
+			);
+		}
+		if ( empty( $list ) ) {
+			return array();
+		}
+		return $list;
+	}
+
+	/**
+	 * Image URLs exported with a custom plugin.
+	 *
+	 * @param int $post_id Custom plugin post ID.
+	 *
+	 * @return array Ordered URL list.
+	 */
+	public static function get_screenshot_export_urls( $post_id ) {
+		$urls = array();
+		foreach ( self::get_stored_screenshots( $post_id ) as $shot ) {
+			if ( ! empty( $shot['url'] ) ) {
+				$urls[] = esc_url_raw( $shot['url'] );
+			}
+		}
+		return $urls;
+	}
+
+	/**
+	 * Save screenshots chosen in the plugin editor.
+	 *
+	 * A local save replaces the published list and cancels any REST download queue.
+	 *
+	 * @param int   $post_id Custom plugin post ID.
+	 * @param mixed $raw     Submitted screenshot rows.
+	 */
+	public static function save_local_plugin_screenshots( $post_id, $raw ) {
+		$post_id = absint( $post_id );
+		if ( ! $post_id ) {
+			return;
+		}
+		update_post_meta( $post_id, self::SCREENSHOTS_META, self::sanitize_stored_screenshots( $raw ) );
+		delete_post_meta( $post_id, self::SCREENSHOTS_PENDING_META );
+		delete_post_meta( $post_id, self::SCREENSHOTS_INCOMING_META );
+		wp_clear_scheduled_hook( self::SCREENSHOT_CRON_HOOK, array( $post_id ) );
+		self::clear_screenshot_transient( $post_id );
+	}
+
+	/**
+	 * Queue remote screenshot URLs and download what fits in this request.
+	 *
+	 * A null list leaves stored screenshots alone. An empty list clears them.
+	 * Otherwise the published list stays in place until the queue finishes.
+	 *
+	 * @param int        $post_id Custom plugin post ID.
+	 * @param array|null $raw     Remote screenshot URLs, rows with a url key, or null when the payload has no screenshot list.
+	 *
+	 * @return array Error messages for downloads that failed in this request.
+	 */
+	public static function queue_plugin_screenshots( $post_id, $raw ) {
+		$post_id = absint( $post_id );
+		if ( ! $post_id || ! is_array( $raw ) ) {
+			return array();
+		}
+		$urls = self::normalize_screenshot_urls( $raw );
+		delete_post_meta( $post_id, self::SCREENSHOTS_INCOMING_META );
+		wp_clear_scheduled_hook( self::SCREENSHOT_CRON_HOOK, array( $post_id ) );
+		if ( empty( $urls ) ) {
+			update_post_meta( $post_id, self::SCREENSHOTS_META, array() );
+			delete_post_meta( $post_id, self::SCREENSHOTS_PENDING_META );
+			self::clear_screenshot_transient( $post_id );
+			return array();
+		}
+		update_post_meta( $post_id, self::SCREENSHOTS_PENDING_META, $urls );
+		return self::sideload_pending_screenshots( $post_id );
+	}
+
+	/**
+	 * Continue a screenshot download queue from cron.
+	 *
+	 * @param int $post_id Custom plugin post ID.
+	 */
+	public static function cron_sideload_plugin_screenshots( $post_id ) {
+		self::sideload_pending_screenshots( absint( $post_id ) );
+	}
+
+	/**
+	 * Delete the cached screenshot list for a custom plugin.
+	 *
+	 * @param int $post_id Custom plugin post ID.
+	 */
+	public static function clear_screenshot_transient( $post_id ) {
+		$post = get_post( absint( $post_id ) );
+		if ( ! $post ) {
+			return;
+		}
+		delete_transient( 'wppic_screenshots_' . $post->post_name );
+	}
+
+	/**
+	 * Download queued screenshots until time or the queue runs out.
+	 *
+	 * Each finished image is stored before the next download starts.
+	 *
+	 * @param int $post_id Custom plugin post ID.
+	 *
+	 * @return array Error messages from this batch.
+	 */
+	private static function sideload_pending_screenshots( $post_id ) {
+		$errors  = array();
+		$pending = self::normalize_screenshot_urls( self::get_meta_list( $post_id, self::SCREENSHOTS_PENDING_META ) );
+		if ( empty( $pending ) ) {
+			return $errors;
+		}
+
+		while ( ! empty( $pending ) ) {
+			if ( ! self::has_time_for_screenshot_download() ) {
+				update_post_meta( $post_id, self::SCREENSHOTS_PENDING_META, $pending );
+				self::schedule_screenshot_sideload( $post_id );
+				return $errors;
+			}
+
+			$url    = array_shift( $pending );
+			$result = self::sideload_image_with_timeout( $url );
+			if ( is_wp_error( $result ) || ! $result ) {
+				$message = is_wp_error( $result ) ? $result->get_error_message() : __( 'Could not download screenshot.', 'wp-plugin-info-card' );
+				// translators: %s is the screenshot URL or error message.
+				$errors[] = sprintf( __( 'Error sideloading screenshot: %s', 'wp-plugin-info-card' ), $message );
+				update_post_meta( $post_id, self::SCREENSHOTS_PENDING_META, $pending );
+				continue;
+			}
+
+			$attachment_url = wp_get_attachment_url( $result );
+			if ( ! $attachment_url ) {
+				// translators: %s is the screenshot URL.
+				$errors[] = sprintf( __( 'Error sideloading screenshot: %s', 'wp-plugin-info-card' ), $url );
+				update_post_meta( $post_id, self::SCREENSHOTS_PENDING_META, $pending );
+				continue;
+			}
+
+			$incoming   = self::sanitize_stored_screenshots( self::get_meta_list( $post_id, self::SCREENSHOTS_INCOMING_META ) );
+			$incoming[] = array(
+				'id'  => absint( $result ),
+				'url' => esc_url_raw( $attachment_url ),
+			);
+			if ( count( $incoming ) > self::SCREENSHOT_LIMIT ) {
+				$incoming = array_slice( $incoming, 0, self::SCREENSHOT_LIMIT );
+			}
+			update_post_meta( $post_id, self::SCREENSHOTS_INCOMING_META, $incoming );
+			update_post_meta( $post_id, self::SCREENSHOTS_PENDING_META, $pending );
+			self::clear_screenshot_transient( $post_id );
+		}
+
+		$incoming = self::sanitize_stored_screenshots( self::get_meta_list( $post_id, self::SCREENSHOTS_INCOMING_META ) );
+		if ( ! empty( $incoming ) ) {
+			update_post_meta( $post_id, self::SCREENSHOTS_META, $incoming );
+			self::clear_screenshot_transient( $post_id );
+		}
+		delete_post_meta( $post_id, self::SCREENSHOTS_INCOMING_META );
+		delete_post_meta( $post_id, self::SCREENSHOTS_PENDING_META );
+		return $errors;
+	}
+
+	/**
+	 * Whether another screenshot download can start before PHP's time limit.
+	 *
+	 * @return bool True when at least 15 seconds remain, or the limit is disabled.
+	 */
+	private static function has_time_for_screenshot_download() {
+		$limit = (int) ini_get( 'max_execution_time' );
+		if ( $limit <= 0 ) {
+			return true;
+		}
+		$request_time = isset( $_SERVER['REQUEST_TIME_FLOAT'] ) ? filter_var( wp_unslash( $_SERVER['REQUEST_TIME_FLOAT'] ), FILTER_VALIDATE_FLOAT ) : false;
+		$started      = ( false === $request_time || $request_time <= 0 ) ? microtime( true ) : (float) $request_time;
+		$elapsed      = microtime( true ) - $started;
+		return ( $limit - $elapsed ) > 15;
+	}
+
+	/**
+	 * Sideload one image with a short HTTP timeout.
+	 *
+	 * @param string $url Image URL.
+	 *
+	 * @return int|\WP_Error Attachment ID, or an error.
+	 */
+	private static function sideload_image_with_timeout( $url ) {
+		$filter = static function ( $args ) {
+			$args['timeout'] = 15;
+			return $args;
+		};
+		add_filter( 'http_request_args', $filter );
+		$result = self::sideload_image( $url );
+		remove_filter( 'http_request_args', $filter );
+		return $result;
+	}
+
+	/**
+	 * Schedule one follow-up download when URLs remain.
+	 *
+	 * @param int $post_id Custom plugin post ID.
+	 */
+	private static function schedule_screenshot_sideload( $post_id ) {
+		$args = array( absint( $post_id ) );
+		if ( wp_next_scheduled( self::SCREENSHOT_CRON_HOOK, $args ) ) {
+			return;
+		}
+		wp_schedule_single_event( time() + 15, self::SCREENSHOT_CRON_HOOK, $args );
+	}
+
+	/**
+	 * Read a post-meta list.
+	 *
+	 * @param int    $post_id Custom plugin post ID.
+	 * @param string $key     Meta key.
+	 *
+	 * @return array Meta value, or an empty array.
+	 */
+	private static function get_meta_list( $post_id, $key ) {
+		$value = get_post_meta( absint( $post_id ), $key, true );
+		return is_array( $value ) ? $value : array();
+	}
+
+	/**
+	 * Keep at most 16 image attachments.
+	 *
+	 * @param mixed $raw Submitted rows.
+	 *
+	 * @return array Sanitized id and url pairs.
+	 */
+	private static function sanitize_stored_screenshots( $raw ) {
+		if ( ! is_array( $raw ) ) {
+			return array();
+		}
+		$clean = array();
+		foreach ( $raw as $item ) {
+			if ( count( $clean ) >= self::SCREENSHOT_LIMIT ) {
+				break;
+			}
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$attachment_id = absint( $item['id'] ?? 0 );
+			if ( ! $attachment_id || ! wp_attachment_is_image( $attachment_id ) ) {
+				continue;
+			}
+			$attachment_url = wp_get_attachment_url( $attachment_id );
+			if ( ! $attachment_url ) {
+				continue;
+			}
+			$clean[] = array(
+				'id'  => $attachment_id,
+				'url' => esc_url_raw( $attachment_url ),
+			);
+		}
+		return $clean;
+	}
+
+	/**
+	 * Keep at most 16 valid remote image URLs.
+	 *
+	 * @param mixed $raw URLs, or rows with a url key.
+	 *
+	 * @return array URL list.
+	 */
+	private static function normalize_screenshot_urls( $raw ) {
+		if ( ! is_array( $raw ) ) {
+			return array();
+		}
+		$urls = array();
+		foreach ( $raw as $item ) {
+			if ( count( $urls ) >= self::SCREENSHOT_LIMIT ) {
+				break;
+			}
+			$url = '';
+			if ( is_string( $item ) ) {
+				$url = $item;
+			} elseif ( is_array( $item ) && isset( $item['url'] ) ) {
+				$url = $item['url'];
+			}
+			$url = esc_url_raw( wp_http_validate_url( $url ) );
+			if ( $url ) {
+				$urls[] = $url;
+			}
+		}
+		return $urls;
 	}
 }
