@@ -1265,6 +1265,41 @@ class Functions {
 	}
 
 	/**
+	 * Published custom plugin whose screenshots should be shown for a slug.
+	 *
+	 * Attachments are excluded. Unpublished records and a disabled custom-plugin
+	 * setting fall through to WordPress.org.
+	 *
+	 * @param string $slug Plugin slug.
+	 *
+	 * @return \WP_Post|null Custom plugin, or null when WordPress.org should be used.
+	 */
+	private static function get_screenshot_custom_plugin( $slug ) {
+		$slug = sanitize_title( $slug );
+		if ( '' === $slug ) {
+			return null;
+		}
+		$options = Options::get_options();
+		if ( empty( $options['enable_custom_plugins'] ) ) {
+			return null;
+		}
+		$posts = get_posts(
+			array(
+				'post_type'              => 'wppic_custom_plugins',
+				'name'                   => $slug,
+				'post_status'            => 'publish',
+				'posts_per_page'         => 1,
+				'no_found_rows'          => true,
+				'update_post_term_cache' => false,
+			)
+		);
+		if ( empty( $posts ) ) {
+			return null;
+		}
+		return $posts[0];
+	}
+
+	/**
 	 * Retrieve plugin screenshots, while checking if they exist locally.
 	 *
 	 * @param string $slug  Plugin slug to retrieve screenshots for.
@@ -1272,8 +1307,15 @@ class Functions {
 	 * @param bool   $replace_with_org Whether to replace missing images with .org images.
 	 */
 	public static function get_plugin_screenshots( $slug, $force = false, $replace_with_org = false ) {
-		// Define a unique transient key for caching.
-		$transient_key = 'wppic_screenshots_' . $slug;
+		$slug          = sanitize_title( $slug );
+		$custom_plugin = self::get_screenshot_custom_plugin( $slug );
+		$revision      = 0;
+		if ( $custom_plugin instanceof \WP_Post ) {
+			$revision      = absint( get_post_meta( $custom_plugin->ID, Import_Export::SCREENSHOTS_REV_META, true ) );
+			$transient_key = Import_Export::custom_screenshot_transient_key( $custom_plugin->ID, $revision );
+		} else {
+			$transient_key = 'wppic_screenshots_org_' . $slug;
+		}
 
 		// Check if cached data is available and $force is false.
 		if ( ! $force ) {
@@ -1284,9 +1326,12 @@ class Functions {
 		}
 
 		// Custom plugins store their own screenshots and do not use WordPress.org.
-		$custom_plugin = get_page_by_path( sanitize_title( $slug ), OBJECT, 'wppic_custom_plugins' );
 		if ( $custom_plugin instanceof \WP_Post ) {
-			$images = self::format_custom_plugin_screenshots( $custom_plugin->ID );
+			$images  = self::format_custom_plugin_screenshots( $custom_plugin->ID );
+			$current = absint( get_post_meta( $custom_plugin->ID, Import_Export::SCREENSHOTS_REV_META, true ) );
+			if ( $current !== $revision ) {
+				return $images;
+			}
 			set_transient( $transient_key, $images, HOUR_IN_SECONDS * 12 );
 			return $images;
 		}

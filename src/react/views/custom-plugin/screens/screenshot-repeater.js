@@ -10,12 +10,17 @@ const MAX_SCREENSHOTS = 16;
  * @param {Object}   props              Component props.
  * @param {Array}    props.screenshots  Saved attachments, each with id and url.
  * @param {number}   props.pendingCount Remote screenshots still waiting to download.
+ * @param {Array}    props.failed       Screenshots that exhausted their download retries.
+ * @param {string}   props.retryNotice  Visible result from the latest retry request.
+ * @param {boolean}  props.retrying     Whether a retry request is in progress.
  * @param {boolean}  props.disabled     Whether the plugin is controlled by REST.
  * @param {Function} props.onChange     Called with the next screenshot list.
+ * @param {Function} props.onRetry      Retries failed screenshots for the saved plugin.
  * @return {JSX.Element} Screenshot repeater.
  */
-const ScreenshotRepeater = ( { screenshots, pendingCount, disabled, onChange } ) => {
+const ScreenshotRepeater = ( { screenshots, pendingCount, failed, retryNotice, retrying, disabled, onChange, onRetry } ) => {
 	const items = Array.isArray( screenshots ) ? screenshots : [];
+	const failures = Array.isArray( failed ) ? failed : [];
 	const remaining = Number( pendingCount ) || 0;
 	const { openMediaUploader } = useMediaUploader();
 
@@ -157,6 +162,44 @@ const ScreenshotRepeater = ( { screenshots, pendingCount, disabled, onChange } )
 						)
 					}
 				</p>
+			) }
+			{ failures.length > 0 && (
+				<div className="wppic-screenshot-repeater__failures">
+					<p className="description">
+						{
+							sprintf(
+								/* translators: %d: number of screenshots that failed to download. */
+								_n(
+									'%d screenshot could not be downloaded.',
+									'%d screenshots could not be downloaded.',
+									failures.length,
+									'wp-plugin-info-card',
+								),
+								failures.length,
+							)
+						}
+					</p>
+					<ul>
+						{ failures.map( ( item ) => (
+							<li key={ item.url }>
+								{ item.message ? `${ item.url } — ${ item.message }` : item.url }
+							</li>
+						) ) }
+					</ul>
+					{ onRetry && (
+						<Button
+							variant="secondary"
+							className="wppic-btn wppic-btn-alt"
+							onClick={ onRetry }
+							disabled={ retrying }
+						>
+							{ retrying ? __( 'Retrying…', 'wp-plugin-info-card' ) : __( 'Retry failed screenshots', 'wp-plugin-info-card' ) }
+						</Button>
+					) }
+				</div>
+			) }
+			{ !! retryNotice && (
+				<p className="description">{ retryNotice }</p>
 			) }
 		</div>
 	);
