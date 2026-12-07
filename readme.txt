@@ -3,7 +3,7 @@ Contributors: briKou, ronalfy
 Tags: cards, card, github, showcase, embed
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 6.5.5
+Stable tag: 6.5.7
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -208,6 +208,11 @@ Yes, this video shows you how:
 7. WordPress.org Profile badges displaying in a grid.
 
 == Changelog ==
+
+= 6.5.7 =
+* Released 2026-12-07
+* Fix: GitHub cache could not be saved without revoking a token. A new save button now appears when a GitHub token is saved.
+* New: Custom plugins can now post screenshots, and they are available with the block screenshots block.
 
 = 6.5.5 =
 * Released 2026-11-29
@@ -714,5 +719,5 @@ New: The Plugin Screenshots block/shortcode now supports FooBox Premium for laun
 
 == Upgrade Notice ==
 
-= 6.5.5 =
-GitHub cards can use their own colors and avatars, a separate cache, and a Download + Version button. Custom plugin screenshot cards use their own review and download links, and WordPress layout stars display correctly.
+= 6.5.7 =
+GitHub cache could not be saved without revoking a token. A new save button now appears when a GitHub token is saved. Custom plugins can now post screenshots, and they are available with the block screenshots block.
