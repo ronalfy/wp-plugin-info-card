@@ -4593,7 +4593,63 @@ class Shortcodes {
 		);
 	}
 
+	/**
+	 * Enqueue frontend badge styles.
+	 *
+	 * Shortcodes render after wp_head, so styles are also printed in the footer
+	 * when they have not already been output.
+	 *
+	 * @return void
+	 */
+	private static function enqueue_profile_badges_styles() {
+		static $enqueued = false;
+		if ( $enqueued ) {
+			return;
+		}
+
+		if ( is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return;
+		}
+
+		$enqueued = true;
+
+		wp_enqueue_style( 'dashicons' );
+
+		if ( wp_style_is( 'wppic-badges', 'registered' ) ) {
+			wp_enqueue_style( 'wppic-badges' );
+		} else {
+			wp_enqueue_style(
+				'wppic-badges',
+				Functions::get_plugin_url( 'dist/badges.css' ),
+				array( 'dashicons' ),
+				Functions::get_plugin_version(),
+				'all'
+			);
+		}
+
+		add_action(
+			'wp_footer',
+			function () {
+				if ( ! wp_style_is( 'dashicons', 'done' ) ) {
+					wp_print_styles( 'dashicons' );
+				}
+				if ( ! wp_style_is( 'wppic-badges', 'done' ) ) {
+					wp_print_styles( 'wppic-badges' );
+				}
+			},
+			100
+		);
+	}
+
+	/**
+	 * Render profile badges.
+	 *
+	 * @param array $args Array of arguments.
+	 * @return string Rendered HTML.
+	 */
 	public static function render_profile_badges( $args = array() ) {
+		self::enqueue_profile_badges_styles();
+
 		// Normalize and sanitize all arguments (skip if already normalized).
 		if ( ! empty( $args['_already_normalized'] ) ) {
 			unset( $args['_already_normalized'] );
