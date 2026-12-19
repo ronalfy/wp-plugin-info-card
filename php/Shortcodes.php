@@ -1105,6 +1105,101 @@ class Shortcodes {
 	}
 
 	/**
+	 * Split a tag value into unique trimmed tags.
+	 *
+	 * @param mixed $tag Tag string, comma-separated tags, or array of tags.
+	 * @return string[]
+	 */
+	private static function parse_query_tags( $tag ) {
+		$parts = is_array( $tag ) ? $tag : explode( ',', (string) $tag );
+		$tags  = array();
+
+		foreach ( $parts as $part ) {
+			$part = sanitize_text_field( trim( (string) $part ) );
+			if ( '' !== $part && ! in_array( $part, $tags, true ) ) {
+				$tags[] = $part;
+			}
+		}
+
+		return $tags;
+	}
+
+	/**
+	 * Query WordPress.org themes, matching any comma-separated tag.
+	 *
+	 * A single tag keeps the normal Theme API request. Multiple tags are queried
+	 * separately and merged in round-robin order so each tag can appear.
+	 *
+	 * @param array $query_args Theme query arguments.
+	 * @return object|\WP_Error Theme API response or merged theme list.
+	 */
+	private static function query_themes_with_tags( $query_args ) {
+		require_once ABSPATH . 'wp-admin/includes/theme.php';
+
+		$tags = self::parse_query_tags( $query_args['tag'] ?? '' );
+		if ( count( $tags ) <= 1 ) {
+			if ( 1 === count( $tags ) ) {
+				$query_args['tag'] = $tags[0];
+			}
+			return themes_api( 'query_themes', $query_args );
+		}
+
+		$per_page = absint( $query_args['per_page'] ?? 24 );
+		if ( $per_page < 1 ) {
+			$per_page = 24;
+		}
+
+		$buckets = array();
+		foreach ( $tags as $tag ) {
+			$tag_args        = $query_args;
+			$tag_args['tag'] = $tag;
+			$api             = themes_api( 'query_themes', $tag_args );
+			if ( is_wp_error( $api ) ) {
+				return $api;
+			}
+			$buckets[] = ( isset( $api->themes ) && is_array( $api->themes ) ) ? $api->themes : array();
+		}
+
+		$merged = array();
+		$seen   = array();
+		$index  = 0;
+		$more   = true;
+
+		while ( count( $merged ) < $per_page && $more ) {
+			$more = false;
+			foreach ( $buckets as $bucket ) {
+				if ( ! isset( $bucket[ $index ] ) ) {
+					continue;
+				}
+
+				$more  = true;
+				$theme = $bucket[ $index ];
+				$slug  = '';
+				if ( is_object( $theme ) && isset( $theme->slug ) ) {
+					$slug = (string) $theme->slug;
+				} elseif ( is_array( $theme ) && isset( $theme['slug'] ) ) {
+					$slug = (string) $theme['slug'];
+				}
+
+				if ( '' === $slug || isset( $seen[ $slug ] ) ) {
+					continue;
+				}
+
+				$seen[ $slug ] = true;
+				$merged[]      = $theme;
+				if ( count( $merged ) >= $per_page ) {
+					break;
+				}
+			}
+			++$index;
+		}
+
+		return (object) array(
+			'themes' => $merged,
+		);
+	}
+
+	/**
 	 * Run one directory query for the block editor.
 	 *
 	 * v2 only applies the field selected by searchBy. v1 accepts each field that is present.
@@ -1195,8 +1290,7 @@ class Shortcodes {
 			$api       = plugins_api( 'query_plugins', $query_args );
 			$list_type = 'plugins';
 		} else {
-			require_once ABSPATH . 'wp-admin/includes/theme.php';
-			$api       = themes_api( 'query_themes', $query_args );
+			$api       = self::query_themes_with_tags( $query_args );
 			$list_type = 'themes';
 		}
 
@@ -1766,6 +1860,14 @@ class Shortcodes {
 			$per_page = 24;
 		}
 
+		// Match [wp-pic]: an omitted type queries plugins.
+		if ( '' === $type ) {
+			$type = 'plugin';
+		}
+		if ( is_array( $atts ) ) {
+			$atts['type'] = $type;
+		}
+
 		// Build the query.
 		$query_args = array(
 			'search'   => $search,
@@ -1803,8 +1905,7 @@ class Shortcodes {
 		// Themes query.
 		if ( 'theme' === $type ) {
 			$type = 'themes';
-			require_once ABSPATH . 'wp-admin/includes/theme.php';
-			$api = themes_api( 'query_themes', $query_args );
+			$api  = self::query_themes_with_tags( $query_args );
 		}
 
 		// Begin sort.
