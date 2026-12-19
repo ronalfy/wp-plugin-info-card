@@ -1333,6 +1333,22 @@ class Shortcodes {
 	 */
 	public static function shortcode_function( $atts, $content = '' ) {
 
+		if ( ! is_array( $atts ) ) {
+			$atts = array();
+		}
+
+		// WordPress lowercases shortcode attributes; blocks still pass camelCase keys.
+		$atts = array_change_key_case( $atts, CASE_LOWER );
+
+		if ( isset( $atts['itemslugs'] ) ) {
+			$atts['itemSlugs'] = $atts['itemslugs'];
+		}
+
+		// Docs use marginTarget; blocks and older code use marginSpacingTarget.
+		if ( isset( $atts['margintarget'] ) && ! isset( $atts['marginspacingtarget'] ) ) {
+			$atts['marginspacingtarget'] = $atts['margintarget'];
+		}
+
 		$attributes = wp_parse_args(
 			$atts,
 			array(
@@ -1354,8 +1370,8 @@ class Shortcodes {
 				'col_gap'             => 20,
 				'row_gap'             => 20,
 				'itemSlugs'           => array(),
-				'marginSpacing'       => 'none',
-				'marginSpacingTarget' => 'both',
+				'marginspacing'       => 'none',
+				'marginspacingtarget' => 'both',
 			),
 		);
 		// Use "shortcode_atts_wppic_default" filter to edit shortcode parameters default values or add your owns.
@@ -1404,12 +1420,26 @@ class Shortcodes {
 			$add_class[] = $layout;
 		}
 
-		if ( 'none' !== $attributes['marginSpacing'] ) {
-			$add_class[] = 'wppic-margin-spacing-' . esc_attr( $attributes['marginSpacing'] );
+		$allowed_margin_spacing = array( 'none', 'compact', 'comfortable', 'spacious', 'extreme' );
+		$allowed_margin_targets = array( 'both', 'top', 'bottom' );
+		$margin_spacing         = sanitize_key( (string) $attributes['marginspacing'] );
+		$margin_spacing_target  = sanitize_key( (string) $attributes['marginspacingtarget'] );
+
+		if ( ! in_array( $margin_spacing, $allowed_margin_spacing, true ) ) {
+			$margin_spacing = 'none';
 		}
-		if ( 'both' !== $attributes['marginSpacingTarget'] ) {
-			$add_class[] = 'wppic-margin-spacing-target-' . esc_attr( $attributes['marginSpacingTarget'] );
+		if ( ! in_array( $margin_spacing_target, $allowed_margin_targets, true ) ) {
+			$margin_spacing_target = 'both';
 		}
+
+		$wrapper_spacing_classes = array();
+		if ( 'none' !== $margin_spacing ) {
+			$wrapper_spacing_classes[] = 'wppic-margin-spacing-' . $margin_spacing;
+		}
+		if ( 'both' !== $margin_spacing_target ) {
+			$wrapper_spacing_classes[] = 'wppic-margin-spacing-target-' . $margin_spacing_target;
+		}
+		$wrapper_spacing_class_attr = empty( $wrapper_spacing_classes ) ? '' : ' ' . implode( ' ', $wrapper_spacing_classes );
 		// Check to see if slug exists and if it is false, else we should skip this.
 		if ( isset( $attributes[ $slug ] ) ) {
 			// If false, that means don't show the plugin.
@@ -1476,12 +1506,13 @@ class Shortcodes {
 			<?php
 			$content .= ob_get_clean();
 			$content .= sprintf(
-				'<div id="%1$s" class="wp-block-plugin-info-card %2$s cols-%3$d has-grid" style="column-gap: %4$spx; row-gap: %5$spx;">',
+				'<div id="%1$s" class="wp-block-plugin-info-card %2$s cols-%3$d has-grid%6$s" style="column-gap: %4$spx; row-gap: %5$spx;">',
 				esc_attr( $id ),
 				esc_attr( $block_alignment ),
 				esc_attr( $cols ),
 				esc_attr( $col_gap ),
 				esc_attr( $row_gap ),
+				esc_attr( $wrapper_spacing_class_attr ),
 			);
 			foreach ( $slug as $asset_slug ) {
 				// For old plugin versions.
@@ -1647,7 +1678,7 @@ class Shortcodes {
 					$content .= '<div style="clear:both"></div>';
 				}
 
-				$content .= sprintf( '<div class="wp-pic-wrapper %s %s" %s>', esc_attr( $block_alignment ), esc_attr( $layout ), $style );
+				$content .= sprintf( '<div class="wp-pic-wrapper %s %s%3$s" %4$s>', esc_attr( $block_alignment ), esc_attr( $layout ), esc_attr( $wrapper_spacing_class_attr ), $style );
 				if ( $align_center ) {
 					$content .= '<div class="wp-pic-center">';
 				}
