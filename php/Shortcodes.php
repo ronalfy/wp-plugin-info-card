@@ -4356,6 +4356,26 @@ class Shortcodes {
 	}
 
 	/**
+	 * Sanitize a value for use as an HTML id.
+	 *
+	 * HTML ids may contain characters that sanitize_html_class() removes,
+	 * including periods in anchors such as team.badges.
+	 *
+	 * @param mixed $id Raw id value.
+	 * @return string Sanitized id.
+	 */
+	private static function sanitize_html_id( $id ) {
+		if ( ! is_string( $id ) && ! is_numeric( $id ) ) {
+			return '';
+		}
+
+		$id = sanitize_text_field( (string) $id );
+		$id = preg_replace( '/[\s"\'<>]+/', '', $id );
+
+		return is_string( $id ) ? $id : '';
+	}
+
+	/**
 	 * Normalize and sanitize profile badges arguments.
 	 *
 	 * @param array $args Raw arguments.
@@ -4421,7 +4441,7 @@ class Shortcodes {
 
 		return array(
 			'uniqueId'     => sanitize_html_class( $args['uniqueId'] ),
-			'anchor'       => sanitize_html_class( $args['anchor'] ),
+			'anchor'       => self::sanitize_html_id( $args['anchor'] ),
 			'align'        => $align,
 			'type'         => $type,
 			'authorSlug'   => sanitize_title( $args['authorSlug'] ),
@@ -4733,7 +4753,7 @@ class Shortcodes {
 			$unique_id = 'wppic-badges-' . uniqid();
 		}
 
-		$anchor = sanitize_html_class( (string) $anchor );
+		$anchor = self::sanitize_html_id( (string) $anchor );
 
 		// Use anchor if provided, otherwise use uniqueId.
 		$wrapper_id = ! empty( $anchor ) ? $anchor : $unique_id;
@@ -4743,16 +4763,18 @@ class Shortcodes {
 
 		// Check if wrapper attributes were provided (from block context).
 		$wrapper_attributes = isset( $args['wrapperAttributes'] ) ? $args['wrapperAttributes'] : null;
+		$wrapper_has_id     = false;
 
 		// Extract ID from wrapper attributes if provided (for CSS selector).
 		$css_wrapper_id = $wrapper_id;
 		if ( ! empty( $wrapper_attributes ) ) {
 			// Extract id from wrapper attributes string (format: id="value" or id='value').
-			if ( preg_match( '/id=["\']([^"\']+)["\']/', $wrapper_attributes, $matches ) ) {
-				$css_wrapper_id = $matches[1];
+			if ( preg_match( '/(?:^|\s)id=(["\'])([^"\']+)\1/', $wrapper_attributes, $matches ) ) {
+				$wrapper_has_id = true;
+				$css_wrapper_id = $matches[2];
 			}
 		}
-		$css_wrapper_id = sanitize_html_class( (string) $css_wrapper_id );
+		$css_wrapper_id = self::sanitize_html_id( (string) $css_wrapper_id );
 		if ( empty( $css_wrapper_id ) ) {
 			$css_wrapper_id = $wrapper_id;
 		}
@@ -4766,6 +4788,12 @@ class Shortcodes {
 			esc_attr( $base_size ),
 			esc_attr( $heading_color )
 		);
+
+		if ( ! empty( $wrapper_attributes ) && preg_match( '/(?:^|\s)style=(["\'])(.*?)\1/', $wrapper_attributes, $style_match ) ) {
+			$existing_style     = html_entity_decode( $style_match[2], ENT_QUOTES, 'UTF-8' );
+			$inline_styles      = rtrim( $existing_style, '; ' ) . '; ' . $inline_styles;
+			$wrapper_attributes = trim( (string) preg_replace( '/(?:^|\s)style=(["\'])(.*?)\1/', '', $wrapper_attributes, 1 ) );
+		}
 
 		// Build content based on type.
 		$content = '';
@@ -4845,26 +4873,7 @@ class Shortcodes {
 		ob_start();
 		?>
 		<?php if ( ! empty( $wrapper_attributes ) ) : ?>
-			<?php
-				// Generate CSS variables.
-				$grid_styles = sprintf(
-					'#%1$s.wppic-badges-grid,' . PHP_EOL .
-					'#%1$s.wppic-badges-flex {' . PHP_EOL .
-					'	--wppic-grid-row-gap: %2$spx;' . PHP_EOL .
-					'	--wppic-grid-col-gap: %3$spx;' . PHP_EOL .
-					'	--wppic-base-size: %4$spx;' . PHP_EOL .
-					'	--wppic-heading-color: %5$s;' . PHP_EOL .
-					'}',
-					esc_attr( $css_wrapper_id ),
-					esc_attr( $row_gap ),
-					esc_attr( $col_gap ),
-					esc_attr( $base_size ),
-					esc_attr( $heading_color )
-				);
-			?>
-			<div id="<?php echo esc_attr( $css_wrapper_id ); ?>" <?php echo wp_kses_post( $wrapper_attributes ); ?>>
-				<style><?php echo esc_html( $grid_styles ); ?></style>
-
+			<div <?php echo $wrapper_has_id ? '' : 'id="' . esc_attr( $css_wrapper_id ) . '" '; ?><?php echo wp_kses_post( $wrapper_attributes ); ?> style="<?php echo esc_attr( $inline_styles ); ?>">
 				<?php echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Badge data is trusted, attributes already escaped. ?>
 			</div>
 		<?php else : ?>
