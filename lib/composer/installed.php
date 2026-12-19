@@ -6,9 +6,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 return array(
     'root' => array(
         'name' => 'mediaron/wp-plugin-info-card',
-        'pretty_version' => 'dev-fix/badges',
-        'version' => 'dev-fix/badges',
-        'reference' => 'cbc0df01575002bd2b8f9bd790528cba2d3e66c5',
+        'pretty_version' => 'dev-dev',
+        'version' => 'dev-dev',
+        'reference' => '2d15d01e7ad9b76ff2dde6afd1c0e8b60f386bea',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -16,9 +16,9 @@ return array(
     ),
     'versions' => array(
         'mediaron/wp-plugin-info-card' => array(
-            'pretty_version' => 'dev-fix/badges',
-            'version' => 'dev-fix/badges',
-            'reference' => 'cbc0df01575002bd2b8f9bd790528cba2d3e66c5',
+            'pretty_version' => 'dev-dev',
+            'version' => 'dev-dev',
+            'reference' => '2d15d01e7ad9b76ff2dde6afd1c0e8b60f386bea',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
