@@ -22,6 +22,16 @@ class Shortcodes {
 	const PUBLIC_CARD_SLUG_LIMIT = 10;
 
 	/**
+	 * Maximum theme tags queried for one directory request.
+	 */
+	const QUERY_THEME_TAG_LIMIT = 10;
+
+	/**
+	 * Maximum raw theme tag string length accepted before splitting.
+	 */
+	const QUERY_THEME_TAG_STRING_LIMIT = 200;
+
+	/**
 	 * Main class runner.
 	 *
 	 * @return Admin.
@@ -1111,13 +1121,25 @@ class Shortcodes {
 	 * @return string[]
 	 */
 	private static function parse_query_tags( $tag ) {
-		$parts = is_array( $tag ) ? $tag : explode( ',', (string) $tag );
-		$tags  = array();
+		if ( is_array( $tag ) ) {
+			$parts = $tag;
+		} else {
+			$tag = (string) $tag;
+			if ( strlen( $tag ) > self::QUERY_THEME_TAG_STRING_LIMIT ) {
+				$tag = substr( $tag, 0, self::QUERY_THEME_TAG_STRING_LIMIT );
+			}
+			$parts = explode( ',', $tag );
+		}
+
+		$tags = array();
 
 		foreach ( $parts as $part ) {
 			$part = sanitize_text_field( trim( (string) $part ) );
 			if ( '' !== $part && ! in_array( $part, $tags, true ) ) {
 				$tags[] = $part;
+			}
+			if ( count( $tags ) >= self::QUERY_THEME_TAG_LIMIT ) {
+				break;
 			}
 		}
 
@@ -1128,7 +1150,8 @@ class Shortcodes {
 	 * Query WordPress.org themes, matching any comma-separated tag.
 	 *
 	 * A single tag keeps the normal Theme API request. Multiple tags are queried
-	 * separately and merged in round-robin order so each tag can appear.
+	 * separately and merged in round-robin order so each tag can appear. Extra
+	 * tags are ignored, and a tag is requested only when the merge still needs it.
 	 *
 	 * @param array $query_args Theme query arguments.
 	 * @return object|\WP_Error Theme API response or merged theme list.
@@ -1150,24 +1173,25 @@ class Shortcodes {
 		}
 
 		$buckets = array();
-		foreach ( $tags as $tag ) {
-			$tag_args        = $query_args;
-			$tag_args['tag'] = $tag;
-			$api             = themes_api( 'query_themes', $tag_args );
-			if ( is_wp_error( $api ) ) {
-				return $api;
-			}
-			$buckets[] = ( isset( $api->themes ) && is_array( $api->themes ) ) ? $api->themes : array();
-		}
-
-		$merged = array();
-		$seen   = array();
-		$index  = 0;
-		$more   = true;
+		$merged  = array();
+		$seen    = array();
+		$index   = 0;
+		$more    = true;
 
 		while ( count( $merged ) < $per_page && $more ) {
 			$more = false;
-			foreach ( $buckets as $bucket ) {
+			foreach ( $tags as $tag_index => $tag ) {
+				if ( ! array_key_exists( $tag_index, $buckets ) ) {
+					$tag_args        = $query_args;
+					$tag_args['tag'] = $tag;
+					$api             = themes_api( 'query_themes', $tag_args );
+					if ( is_wp_error( $api ) ) {
+						return $api;
+					}
+					$buckets[ $tag_index ] = ( isset( $api->themes ) && is_array( $api->themes ) ) ? $api->themes : array();
+				}
+
+				$bucket = $buckets[ $tag_index ];
 				if ( ! isset( $bucket[ $index ] ) ) {
 					continue;
 				}
