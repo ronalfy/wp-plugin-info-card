@@ -30,8 +30,8 @@ import lozad from 'lozad';
 		const authorSlug = element.dataset.authorSlug;
 		const token = element.dataset.token;
 		const data = {
-			authorSlug: authorSlug,
-			token: token,
+			authorSlug,
+			token,
 		};
 		try {
 			const response = await apiFetch( {
@@ -47,7 +47,7 @@ import lozad from 'lozad';
 			if ( ! response.html ) {
 				const errorElement = document.createElement( 'div' );
 				errorElement.className = 'wppic-profile-badges-error';
-				errorElement.innerHTML = __( 'Profile badges could not be loaded.', 'wp-plugin-info-card' );
+				errorElement.textContent = __( 'Profile badges could not be loaded.', 'wp-plugin-info-card' );
 				element.replaceWith( errorElement );
 				return;
 			}
@@ -58,7 +58,7 @@ import lozad from 'lozad';
 		} catch ( error ) {
 			const errorElement = document.createElement( 'div' );
 			errorElement.className = 'wppic-profile-badges-error';
-			errorElement.innerHTML = __( 'Profile badges could not be loaded.', 'wp-plugin-info-card' );
+			errorElement.textContent = __( 'Profile badges could not be loaded.', 'wp-plugin-info-card' );
 			element.replaceWith( errorElement );
 		}
 	};

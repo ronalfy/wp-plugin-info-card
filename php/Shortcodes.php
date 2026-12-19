@@ -4273,18 +4273,25 @@ class Shortcodes {
 	 * @return array|null Badge data array or null if not found.
 	 */
 	public static function lookup_badge( $badge_class ) {
+		if ( ! is_string( $badge_class ) ) {
+			return null;
+		}
+
+		$normalized_class = preg_replace( '/\s+/', ' ', $badge_class );
+		$badge_class      = is_string( $normalized_class ) ? trim( $normalized_class ) : '';
+		if ( '' === $badge_class ) {
+			return null;
+		}
+
 		$badges = self::get_badge_data();
-		// Split the input badge class to get the base class (first part).
-		$input_classes = explode( ' ', trim( $badge_class ) );
-		$base_class    = ! empty( $input_classes ) ? end( $input_classes ) : $badge_class;
 
 		foreach ( $badges as $badge ) {
 			// Check if the badge class matches (handle classes with spaces).
 			$badge_classes = explode( ' ', trim( $badge['class'] ) );
 			$badge_base    = ! empty( $badge_classes[0] ) ? $badge_classes[0] : $badge['class'];
 
-			// Match if the base class matches, or if the full badge_class is in the badge's classes.
-			if ( $base_class === $badge_base || in_array( $badge_class, $badge_classes, true ) ) {
+			// Accept only the stored class string or its base class name.
+			if ( $badge_class === $badge['class'] || $badge_class === $badge_base ) {
 				return $badge;
 			}
 		}
@@ -4301,9 +4308,10 @@ class Shortcodes {
 		$valid_badges = array();
 		foreach ( $badge_classes as $badge_class ) {
 			// Handle both string and array formats.
-			$class = is_string( $badge_class ) ? $badge_class : ( $badge_class['class'] ?? '' );
-			if ( ! empty( $class ) && self::lookup_badge( $class ) ) {
-				$valid_badges[] = $class;
+			$class = is_string( $badge_class ) ? $badge_class : ( is_array( $badge_class ) ? ( $badge_class['class'] ?? '' ) : '' );
+			$badge = is_string( $class ) ? self::lookup_badge( $class ) : null;
+			if ( $badge ) {
+				$valid_badges[] = $badge['class'];
 			}
 		}
 		return $valid_badges;
@@ -4376,28 +4384,57 @@ class Shortcodes {
 		$args = wp_parse_args( $args, $defaults );
 
 		// Sanitize inputs.
-		$badge_layout = sanitize_text_field( $args['badgeLayout'] ?? 'grid' );
+		$badge_layout = sanitize_key( $args['badgeLayout'] ?? 'grid' );
 		// Validate badgeLayout: only allow 'grid' or 'flex'.
 		if ( ! in_array( $badge_layout, array( 'grid', 'flex' ), true ) ) {
 			$badge_layout = 'grid';
 		}
 
+		$align = sanitize_key( $args['align'] );
+		if ( ! in_array( $align, array( 'left', 'center', 'right' ), true ) ) {
+			$align = 'center';
+		}
+
+		$type = sanitize_key( $args['type'] );
+		if ( ! in_array( $type, array( 'static', 'dynamic' ), true ) ) {
+			$type = 'static';
+		}
+
+		$layout = sanitize_key( $args['layout'] );
+		if ( ! in_array( $layout, array( 'horizontal', 'centered' ), true ) ) {
+			$layout = 'horizontal';
+		}
+
+		$heading_color = sanitize_hex_color( is_string( $args['headingColor'] ) ? $args['headingColor'] : '' );
+		if ( empty( $heading_color ) ) {
+			$heading_color = '#000000';
+		}
+
+		$badges = array();
+		if ( is_array( $args['badges'] ) ) {
+			foreach ( $args['badges'] as $badge_class ) {
+				if ( is_string( $badge_class ) && '' !== $badge_class ) {
+					$badges[] = sanitize_text_field( $badge_class );
+				}
+			}
+		}
+
 		return array(
-			'uniqueId'     => sanitize_text_field( $args['uniqueId'] ),
-			'anchor'       => sanitize_text_field( $args['anchor'] ),
-			'align'        => sanitize_text_field( $args['align'] ),
-			'type'         => sanitize_text_field( $args['type'] ),
-			'authorSlug'   => sanitize_text_field( $args['authorSlug'] ),
+			'uniqueId'     => sanitize_html_class( $args['uniqueId'] ),
+			'anchor'       => sanitize_html_class( $args['anchor'] ),
+			'align'        => $align,
+			'type'         => $type,
+			'authorSlug'   => sanitize_title( $args['authorSlug'] ),
 			'baseSize'     => absint( $args['baseSize'] ),
-			'badges'       => is_array( $args['badges'] ) ? $args['badges'] : array(),
+			'badges'       => $badges,
 			'lastUpdated'  => sanitize_text_field( $args['lastUpdated'] ),
 			'colGap'       => absint( $args['colGap'] ),
 			'rowGap'       => absint( $args['rowGap'] ),
 			'cols'         => absint( $args['cols'] ),
-			'layout'       => sanitize_text_field( $args['layout'] ),
+			'layout'       => $layout,
 			'badgeLayout'  => $badge_layout,
 			'hideHeading'  => filter_var( $args['hideHeading'], FILTER_VALIDATE_BOOLEAN ),
-			'headingColor' => sanitize_hex_color( $args['headingColor'] ),
+			'headingColor' => $heading_color,
 		);
 	}
 
@@ -4455,9 +4492,9 @@ class Shortcodes {
 			}
 
 			// Build badge icon/icon container.
-			// Use the user's badge_class to preserve any modifiers (e.g., "has-overlay").
+			// Use the canonical stored class so modifiers such as has-overlay stay intact.
 			// Add data-label to badge container only when headings are hidden (for tooltips).
-			$badge_container_attrs = 'class="badge ' . esc_attr( $badge_class ) . '"';
+			$badge_container_attrs = 'class="badge ' . esc_attr( $badge_data['class'] ) . '"';
 			if ( $hide_heading ) {
 				$badge_container_attrs .= ' data-label="' . esc_attr( $badge_data['label'] ) . '"';
 			}
@@ -4533,13 +4570,13 @@ class Shortcodes {
 		);
 
 		if ( ! empty( $author_slug ) ) {
-			$data_attrs['data-author-slug'] = esc_attr( $author_slug );
+			$data_attrs['data-author-slug'] = sanitize_title( $author_slug );
 		}
 		if ( ! empty( $token ) ) {
-			$data_attrs['data-token'] = esc_attr( $token );
+			$data_attrs['data-token'] = sanitize_key( $token );
 		}
 		if ( ! empty( $unique_id ) ) {
-			$data_attrs['data-unique-id'] = esc_attr( $unique_id );
+			$data_attrs['data-unique-id'] = sanitize_html_class( $unique_id );
 		}
 
 		$attrs_string = '';
@@ -4675,10 +4712,28 @@ class Shortcodes {
 		$hide_heading  = $sanitized['hideHeading'];
 		$heading_color = $sanitized['headingColor'];
 
+		$align         = in_array( $align, array( 'left', 'center', 'right' ), true ) ? $align : 'center';
+		$layout        = in_array( $layout, array( 'horizontal', 'centered' ), true ) ? $layout : 'horizontal';
+		$type          = in_array( $type, array( 'static', 'dynamic' ), true ) ? $type : 'static';
+		$badge_layout  = in_array( $badge_layout, array( 'grid', 'flex' ), true ) ? $badge_layout : 'grid';
+		$heading_color = sanitize_hex_color( is_string( $heading_color ) ? $heading_color : '' );
+		if ( empty( $heading_color ) ) {
+			$heading_color = '#000000';
+		}
+
+		$sanitized['align']        = $align;
+		$sanitized['layout']       = $layout;
+		$sanitized['type']         = $type;
+		$sanitized['badgeLayout']  = $badge_layout;
+		$sanitized['headingColor'] = $heading_color;
+
 		// Generate unique ID if not provided.
+		$unique_id = sanitize_html_class( (string) $unique_id );
 		if ( empty( $unique_id ) ) {
 			$unique_id = 'wppic-badges-' . uniqid();
 		}
+
+		$anchor = sanitize_html_class( (string) $anchor );
 
 		// Use anchor if provided, otherwise use uniqueId.
 		$wrapper_id = ! empty( $anchor ) ? $anchor : $unique_id;
@@ -4696,6 +4751,10 @@ class Shortcodes {
 			if ( preg_match( '/id=["\']([^"\']+)["\']/', $wrapper_attributes, $matches ) ) {
 				$css_wrapper_id = $matches[1];
 			}
+		}
+		$css_wrapper_id = sanitize_html_class( (string) $css_wrapper_id );
+		if ( empty( $css_wrapper_id ) ) {
+			$css_wrapper_id = $wrapper_id;
 		}
 
 		// Generate inline CSS variables (shared for both grid and flex layouts).
