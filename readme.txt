@@ -3,7 +3,7 @@ Contributors: briKou, ronalfy
 Tags: cards, card, github, showcase, embed
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 6.5.7
+Stable tag: 6.5.10
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -208,6 +208,18 @@ Yes, this video shows you how:
 7. WordPress.org Profile badges displaying in a grid.
 
 == Changelog ==
+
+= 6.5.10 =
+* Released 2026-12-19
+* Fix: Screenshot shortcode flags such as enable_context_menu="false" and enable_screenshots="false" now hide the menu and screenshots.
+* Fix: [wp-pic-query] now defaults to plugins when type is omitted, so search="highlight" returns cards.
+* Fix: [wp-pic-query] theme queries now honor comma-separated tags and return matching themes.
+* Fix: Theme tag queries accept at most 10 tags and request additional tags only as needed.
+* Fix: Profile badge shortcodes now load their CSS and classes when the badge shortcode is the only card on the page.
+* Fix: Profile badge wrapper IDs are sanitized.
+* Fix: Card alignment now uses left, center, and right correctly.
+* Fix: Query grid wrappers get an auto-generated ID when none is provided.
+* New: Card and badge shortcodes accept marginSpacing and marginTarget.
 
 = 6.5.7 =
 * Released 2026-12-07
@@ -719,5 +731,5 @@ New: The Plugin Screenshots block/shortcode now supports FooBox Premium for laun
 
 == Upgrade Notice ==
 
-= 6.5.7 =
-GitHub cache could not be saved without revoking a token. A new save button now appears when a GitHub token is saved. Custom plugins can now post screenshots, and they are available with the block screenshots block.
+= 6.5.10 =
+Screenshot and query shortcodes now honor documented false flags, omitted query types, and comma-separated theme tags. Profile badge shortcodes load their styles, and card shortcodes support margin spacing.
