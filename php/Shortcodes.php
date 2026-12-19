@@ -1460,11 +1460,15 @@ class Shortcodes {
 		}
 
 		if ( is_array( $slug ) && $multi ) {
+			if ( empty( $id ) ) {
+				$id = wp_unique_id( 'wppic-grid-' );
+			}
+
 			ob_start();
 			?>
 			<style>
 			.wppic-plugin-site-grid,
-			#<?php echo esc_attr( $attributes['id'] ); ?> {
+			#<?php echo esc_attr( $id ); ?> {
 				grid-column-gap: <?php echo esc_attr( $col_gap ); ?>px;
 				grid-row-gap: <?php echo esc_attr( $row_gap ); ?>px;
 			}
@@ -1472,10 +1476,12 @@ class Shortcodes {
 			<?php
 			$content .= ob_get_clean();
 			$content .= sprintf(
-				'<div id="%s" class="wp-block-plugin-info-card %s cols-%d has-grid">',
+				'<div id="%1$s" class="wp-block-plugin-info-card %2$s cols-%3$d has-grid" style="column-gap: %4$spx; row-gap: %5$spx;">',
 				esc_attr( $id ),
 				esc_attr( $block_alignment ),
 				esc_attr( $cols ),
+				esc_attr( $col_gap ),
+				esc_attr( $row_gap ),
 			);
 			foreach ( $slug as $asset_slug ) {
 				// For old plugin versions.
