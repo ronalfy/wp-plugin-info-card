@@ -4360,10 +4360,12 @@ class Shortcodes {
 	 * @param array $args {
 	 *     Array of sanitized arguments.
 	 *
-	 *     @type string $align       Alignment: left|center|right.
-	 *     @type string $layout      Layout: horizontal|centered.
-	 *     @type int    $cols        Number of columns.
-	 *     @type bool   $hideHeading Whether to hide badge headings.
+	 *     @type string $align         Alignment: left|center|right.
+	 *     @type string $layout        Layout: horizontal|centered.
+	 *     @type int    $cols          Number of columns.
+	 *     @type bool   $hideHeading   Whether to hide badge headings.
+	 *     @type string $marginSpacing Outer margin size: none|compact|comfortable|spacious|extreme.
+	 *     @type string $marginTarget  Outer margin target: both|top|bottom.
 	 * }
 	 * @return array Array of wrapper class names.
 	 */
@@ -4387,6 +4389,16 @@ class Shortcodes {
 
 		if ( $args['hideHeading'] ) {
 			$wrapper_classes[] = 'has-no-title';
+		}
+
+		$margin_spacing = $args['marginSpacing'] ?? 'none';
+		$margin_target  = $args['marginTarget'] ?? 'both';
+
+		if ( 'none' !== $margin_spacing ) {
+			$wrapper_classes[] = 'wppic-margin-spacing-' . $margin_spacing;
+		}
+		if ( 'both' !== $margin_target ) {
+			$wrapper_classes[] = 'wppic-margin-spacing-target-' . $margin_target;
 		}
 
 		return $wrapper_classes;
@@ -4421,21 +4433,23 @@ class Shortcodes {
 	public static function normalize_profile_badges_args( $args = array() ) {
 		// Normalize arguments with defaults.
 		$defaults = array(
-			'uniqueId'     => '',
-			'anchor'       => '',
-			'align'        => 'center',
-			'type'         => 'static',
-			'authorSlug'   => '',
-			'baseSize'     => 16,
-			'badges'       => array(),
-			'lastUpdated'  => '',
-			'colGap'       => 20,
-			'rowGap'       => 20,
-			'cols'         => 2,
-			'layout'       => 'horizontal',
-			'badgeLayout'  => 'grid',
-			'hideHeading'  => false,
-			'headingColor' => '#000000',
+			'uniqueId'      => '',
+			'anchor'        => '',
+			'align'         => 'center',
+			'type'          => 'static',
+			'authorSlug'    => '',
+			'baseSize'      => 16,
+			'badges'        => array(),
+			'lastUpdated'   => '',
+			'colGap'        => 20,
+			'rowGap'        => 20,
+			'cols'          => 2,
+			'layout'        => 'horizontal',
+			'badgeLayout'   => 'grid',
+			'hideHeading'   => false,
+			'headingColor'  => '#000000',
+			'marginSpacing' => 'none',
+			'marginTarget'  => 'both',
 		);
 
 		$args = wp_parse_args( $args, $defaults );
@@ -4467,6 +4481,16 @@ class Shortcodes {
 			$heading_color = '#000000';
 		}
 
+		$margin_spacing = sanitize_key( is_string( $args['marginSpacing'] ) ? $args['marginSpacing'] : 'none' );
+		if ( ! in_array( $margin_spacing, array( 'none', 'compact', 'comfortable', 'spacious', 'extreme' ), true ) ) {
+			$margin_spacing = 'none';
+		}
+
+		$margin_target = sanitize_key( is_string( $args['marginTarget'] ) ? $args['marginTarget'] : 'both' );
+		if ( ! in_array( $margin_target, array( 'both', 'top', 'bottom' ), true ) ) {
+			$margin_target = 'both';
+		}
+
 		$badges = array();
 		if ( is_array( $args['badges'] ) ) {
 			foreach ( $args['badges'] as $badge_class ) {
@@ -4477,21 +4501,23 @@ class Shortcodes {
 		}
 
 		return array(
-			'uniqueId'     => sanitize_html_class( $args['uniqueId'] ),
-			'anchor'       => self::sanitize_html_id( $args['anchor'] ),
-			'align'        => $align,
-			'type'         => $type,
-			'authorSlug'   => sanitize_title( $args['authorSlug'] ),
-			'baseSize'     => absint( $args['baseSize'] ),
-			'badges'       => $badges,
-			'lastUpdated'  => sanitize_text_field( $args['lastUpdated'] ),
-			'colGap'       => absint( $args['colGap'] ),
-			'rowGap'       => absint( $args['rowGap'] ),
-			'cols'         => absint( $args['cols'] ),
-			'layout'       => $layout,
-			'badgeLayout'  => $badge_layout,
-			'hideHeading'  => filter_var( $args['hideHeading'], FILTER_VALIDATE_BOOLEAN ),
-			'headingColor' => $heading_color,
+			'uniqueId'      => sanitize_html_class( $args['uniqueId'] ),
+			'anchor'        => self::sanitize_html_id( $args['anchor'] ),
+			'align'         => $align,
+			'type'          => $type,
+			'authorSlug'    => sanitize_title( $args['authorSlug'] ),
+			'baseSize'      => absint( $args['baseSize'] ),
+			'badges'        => $badges,
+			'lastUpdated'   => sanitize_text_field( $args['lastUpdated'] ),
+			'colGap'        => absint( $args['colGap'] ),
+			'rowGap'        => absint( $args['rowGap'] ),
+			'cols'          => absint( $args['cols'] ),
+			'layout'        => $layout,
+			'badgeLayout'   => $badge_layout,
+			'hideHeading'   => filter_var( $args['hideHeading'], FILTER_VALIDATE_BOOLEAN ),
+			'headingColor'  => $heading_color,
+			'marginSpacing' => $margin_spacing,
+			'marginTarget'  => $margin_target,
 		);
 	}
 
@@ -4929,6 +4955,24 @@ class Shortcodes {
 	 * @return string Rendered HTML.
 	 */
 	public static function shortcode_profile_badges( $atts ) {
+		if ( ! is_array( $atts ) ) {
+			$atts = array();
+		}
+
+		// WordPress lowercases shortcode attributes.
+		$atts = array_change_key_case( $atts, CASE_LOWER );
+
+		if ( ! isset( $atts['marginspacing'] ) && isset( $atts['margin_spacing'] ) ) {
+			$atts['marginspacing'] = $atts['margin_spacing'];
+		}
+		if ( ! isset( $atts['margintarget'] ) ) {
+			if ( isset( $atts['margin_target'] ) ) {
+				$atts['margintarget'] = $atts['margin_target'];
+			} elseif ( isset( $atts['marginspacingtarget'] ) ) {
+				$atts['margintarget'] = $atts['marginspacingtarget'];
+			}
+		}
+
 		// Default attributes matching block.json defaults.
 		$defaults = array(
 			'unique_id'     => '',
@@ -4946,6 +4990,8 @@ class Shortcodes {
 			'badge_layout'  => 'grid',
 			'hide_heading'  => false,
 			'heading_color' => '#000000',
+			'marginspacing' => 'none',
+			'margintarget'  => 'both',
 		);
 
 		$atts = wp_parse_args( $atts, $defaults );
@@ -4979,9 +5025,11 @@ class Shortcodes {
 		if ( ! in_array( $badge_layout, array( 'grid', 'flex' ), true ) ) {
 			$badge_layout = 'grid';
 		}
-		$block_args['badgeLayout']  = $badge_layout;
-		$block_args['hideHeading']  = filter_var( $atts['hide_heading'], FILTER_VALIDATE_BOOLEAN );
-		$block_args['headingColor'] = sanitize_hex_color( $atts['heading_color'] );
+		$block_args['badgeLayout']   = $badge_layout;
+		$block_args['hideHeading']   = filter_var( $atts['hide_heading'], FILTER_VALIDATE_BOOLEAN );
+		$block_args['headingColor']  = sanitize_hex_color( $atts['heading_color'] );
+		$block_args['marginSpacing'] = sanitize_key( (string) $atts['marginspacing'] );
+		$block_args['marginTarget']  = sanitize_key( (string) $atts['margintarget'] );
 
 		// Parse badges from comma-separated string to array.
 		// Handle badges that may have spaces (e.g., "badge-accessibility has-overlay").
