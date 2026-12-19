@@ -1938,6 +1938,18 @@ class Shortcodes {
 			'wp-pic-plugin-screenshots'
 		);
 
+		// Shortcode attributes arrive as strings, so convert boolean flags before truthy checks.
+		$boolean_attributes = array(
+			'enable_rounded_icon',
+			'custom_colors',
+			'enable_context_menu',
+			'enable_screenshots',
+			'skip_animated_gifs',
+		);
+		foreach ( $boolean_attributes as $boolean_attribute ) {
+			$attributes[ $boolean_attribute ] = filter_var( $attributes[ $boolean_attribute ], FILTER_VALIDATE_BOOLEAN );
+		}
+
 		if ( '' === $attributes['align'] ) {
 			$attributes['align'] = 'none';
 		}
@@ -1989,7 +2001,6 @@ class Shortcodes {
 		$screenshots = Functions::get_plugin_screenshots( $asset_data['slug'], false, true );
 
 		// If animated gif is not allowed, remove them from the screenshots.
-		$attributes['skip_animated_gifs'] = filter_var( $attributes['skip_animated_gifs'], FILTER_VALIDATE_BOOLEAN );
 		if ( (bool) $attributes['skip_animated_gifs'] ) {
 			$new_screenshots = array();
 			foreach ( $screenshots as $screenshot ) {
