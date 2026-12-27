@@ -210,7 +210,7 @@ Yes, this video shows you how:
 == Changelog ==
 
 = 6.5.12 =
-* Released 2026-12-26
+* Released 2026-12-27
 * Fix: GitHub cards now read a hmac token instead of transients, which could cause 403's due to heavily cached content. This fix allows short-lived tokens to validate and the GitHub card to render, even on heavily cached pages.
 * Fix: Badges also read via an hmac token, which could also cause a 403 render issue with dynamic badges.
 
