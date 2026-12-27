@@ -288,9 +288,10 @@ class Functions {
 	 * - Transient: 72 hours (immediate access)
 	 * - Post Type: 14 days (persistent backup)
 	 * - Fresh Scrape: When post type data is older than 2 weeks
+	 * - Failure Transient: 10 minutes, so a missing profile cannot retrigger remote lookups
 	 *
 	 * @param string $author_slug WordPress.org author slug (username).
-	 * @param bool   $force       Force refresh all caches (bypass transient and post type).
+	 * @param bool   $force       Force refresh all caches (bypass transient, post type, and failure cache).
 	 * @return array|false|WP_Error Profile data array with badges, false on failure, or WP_Error on scraping error.
 	 */
 	public static function wppic_get_profile_data( $author_slug, $force = false ) {
@@ -299,9 +300,12 @@ class Functions {
 			return false;
 		}
 
+		$cache_key = sanitize_key( $author_slug );
+		$fail_key  = 'wppic_profile_fail_' . $cache_key;
+
 		// Layer 1: Check transient (72 hours) - fastest access.
 		if ( ! $force ) {
-			$cached = get_transient( 'wppic_profile_' . sanitize_key( $author_slug ) );
+			$cached = get_transient( 'wppic_profile_' . $cache_key );
 			if ( false !== $cached ) {
 				return $cached; // Immediate return.
 			}
@@ -318,9 +322,15 @@ class Functions {
 				// Sanitize profile data before using.
 				$profile_data = self::sanitize_profile_data( $profile_data );
 				// Refresh transient with post data (72-hour expiration).
-				set_transient( 'wppic_profile_' . sanitize_key( $author_slug ), $profile_data, 72 * HOUR_IN_SECONDS );
+				set_transient( 'wppic_profile_' . $cache_key, $profile_data, 72 * HOUR_IN_SECONDS );
+				delete_transient( $fail_key );
 				return $profile_data; // Return from post type, transient refreshed.
 			}
+		}
+
+		// A recent failed lookup should not start another remote request.
+		if ( ! $force && get_transient( $fail_key ) ) {
+			return false;
 		}
 
 		// Layer 3: Fresh scrape (post type expired or doesn't exist).
@@ -328,6 +338,7 @@ class Functions {
 		$profile_data = self::get_org_profile_data( $author_slug );
 
 		if ( is_wp_error( $profile_data ) || empty( $profile_data ) ) {
+			set_transient( $fail_key, 1, 10 * MINUTE_IN_SECONDS );
 			return false;
 		}
 
@@ -347,7 +358,8 @@ class Functions {
 
 		// Update both caches.
 		// Transient: 72 hours (fast access).
-		set_transient( 'wppic_profile_' . sanitize_key( $author_slug ), $profile_data, 72 * HOUR_IN_SECONDS );
+		set_transient( 'wppic_profile_' . $cache_key, $profile_data, 72 * HOUR_IN_SECONDS );
+		delete_transient( $fail_key );
 
 		// Post type: 14 days (persistent backup).
 		if ( ! $post ) {

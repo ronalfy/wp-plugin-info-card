@@ -31,8 +31,12 @@ import lozad from 'lozad';
 		const data = {
 			authorSlug,
 			token,
-			hideHeading: element.dataset.hideHeading === '1' || element.dataset.hideHeading === 'true',
 		};
+		// Older cached skeletons omit this attribute. Leave hideHeading unset so
+		// a still-valid legacy token can keep the stored heading setting.
+		if ( 'hideHeading' in element.dataset ) {
+			data.hideHeading = element.dataset.hideHeading === '1' || element.dataset.hideHeading === 'true';
+		}
 		try {
 			// Native fetch does not attach a session nonce. Cached guest markup can
 			// carry a nonce that is invalid for a signed-in visitor, and WordPress

@@ -591,7 +591,7 @@ class Shortcodes {
 				'callback'            => array( $this, 'get_profile_badges_html' ),
 				'permission_callback' => '__return_true',
 				'args'                => array(
-					'authorSlug' => array(
+					'authorSlug'  => array(
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 						'required'          => true,
@@ -3853,7 +3853,7 @@ class Shortcodes {
 			return $verified;
 		}
 
-		// Fetch profile data (will use multi-layer cache or scrape if needed).
+		// Fetch profile data. Successful lookups are cached; failed lookups are cached briefly.
 		$profile_data = Functions::wppic_get_profile_data( $author_slug, false );
 
 		if ( empty( $profile_data ) ) {
