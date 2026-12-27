@@ -4,7 +4,6 @@
  *
  * @since 5.0.0
  */
-import apiFetch from '@wordpress/api-fetch';
 import { __ } from '@wordpress/i18n';
 import lozad from 'lozad';
 
@@ -33,17 +32,32 @@ import lozad from 'lozad';
 			authorSlug,
 			token,
 		};
+		// Older cached skeletons omit this attribute. Leave hideHeading unset so
+		// a still-valid legacy token can keep the stored heading setting.
+		if ( 'hideHeading' in element.dataset ) {
+			data.hideHeading = element.dataset.hideHeading === '1' || element.dataset.hideHeading === 'true';
+		}
 		try {
-			const response = await apiFetch( {
-				url: DEFAULTS.endpoint,
-				parse: true,
+			// Native fetch does not attach a session nonce. Cached guest markup can
+			// carry a nonce that is invalid for a signed-in visitor, and WordPress
+			// rejects that header before the badge token is checked.
+			const httpResponse = await fetch( DEFAULTS.endpoint, {
+				method: 'POST',
+				credentials: 'same-origin',
 				headers: {
-					'X-WP-Nonce': wppicProfileBadgesLazyLoad.restNonce,
+					Accept: 'application/json',
 					'Content-Type': 'application/json',
 				},
-				method: 'POST',
 				body: JSON.stringify( data ),
 			} );
+			if ( ! httpResponse.ok ) {
+				const errorElement = document.createElement( 'div' );
+				errorElement.className = 'wppic-profile-badges-error';
+				errorElement.textContent = __( 'Profile badges could not be loaded.', 'wp-plugin-info-card' );
+				element.replaceWith( errorElement );
+				return;
+			}
+			const response = await httpResponse.json();
 			if ( ! response.html ) {
 				const errorElement = document.createElement( 'div' );
 				errorElement.className = 'wppic-profile-badges-error';
@@ -86,4 +100,3 @@ import lozad from 'lozad';
 
 	ready( init );
 } )();
-

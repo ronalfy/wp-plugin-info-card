@@ -3,7 +3,7 @@ Contributors: briKou, ronalfy
 Tags: cards, card, github, showcase, embed
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 6.5.10
+Stable tag: 6.5.12
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -208,6 +208,11 @@ Yes, this video shows you how:
 7. WordPress.org Profile badges displaying in a grid.
 
 == Changelog ==
+
+= 6.5.12 =
+* Released 2026-12-26
+* Fix: GitHub cards now read a hmac token instead of transients, which could cause 403's due to heavily cached content. This fix allows short-lived tokens to validate and the GitHub card to render, even on heavily cached pages.
+* Fix: Badges also read via an hmac token, which could also cause a 403 render issue with dynamic badges.
 
 = 6.5.10 =
 * Released 2026-12-19
@@ -731,5 +736,5 @@ New: The Plugin Screenshots block/shortcode now supports FooBox Premium for laun
 
 == Upgrade Notice ==
 
-= 6.5.10 =
-Screenshot and query shortcodes now honor documented false flags, omitted query types, and comma-separated theme tags. Profile badge shortcodes load their styles, and card shortcodes support margin spacing.
+= 6.5.12 =
+Fixing GitHub card and badges render with heavily cached transients/pages. This should prevent further 403's from occuring due ot heavily cached pages.
