@@ -125,18 +125,19 @@ function wppic_delete_options_cache() {
 function wppic_clear_author_cache() {
 	global $wpdb;
 
-	// Delete all badge profile transients.
+	// Delete all badge profile transients, including failed-lookup markers.
 	$wppic_profile_transients = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lists author badge transients for immediate deletion, so the result is not cacheable.
 		"SELECT option_name AS name,
 		option_value AS value FROM $wpdb->options
-		WHERE option_name LIKE '_transient_wppic_profile_%'"
+		WHERE option_name LIKE '_transient_wppic_profile_%'
+		OR option_name LIKE '_transient_wppic_fail_profile_%'"
 	);
 	foreach ( (array) $wppic_profile_transients as $single_transient ) {
 		delete_transient( str_replace( '_transient_', '', $single_transient->name ) );
 	}
 
 	// Also delete transient timeouts.
-	$wpdb->query( "DELETE FROM $wpdb->options WHERE option_name LIKE '_transient_timeout_wppic_profile_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Deletes leftover author badge transient timeouts with no cacheable result.
+	$wpdb->query( "DELETE FROM $wpdb->options WHERE option_name LIKE '_transient_timeout_wppic_profile_%' OR option_name LIKE '_transient_timeout_wppic_fail_profile_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Deletes leftover author badge transient timeouts with no cacheable result.
 
 	// Update _wppic_last_updated to 0 for all wppic_profiles posts to force refetch.
 	$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Resets profile last-updated meta in bulk because WordPress has no API for this update and it has no cacheable result.

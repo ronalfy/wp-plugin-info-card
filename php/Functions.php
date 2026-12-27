@@ -301,7 +301,7 @@ class Functions {
 		}
 
 		$cache_key = sanitize_key( $author_slug );
-		$fail_key  = 'wppic_profile_fail_' . $cache_key;
+		$fail_key  = 'wppic_fail_profile_' . $cache_key;
 
 		// Layer 1: Check transient (72 hours) - fastest access.
 		if ( ! $force ) {
