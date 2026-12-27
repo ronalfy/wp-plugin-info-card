@@ -8,7 +8,7 @@ return array(
         'name' => 'mediaron/wp-plugin-info-card',
         'pretty_version' => 'dev-dev',
         'version' => 'dev-dev',
-        'reference' => '2fa2cd27a0c149243191fce80a96ad602e437fdd',
+        'reference' => '9940cfce55559826c97d7d6d2cfeb78a60fc0e4a',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -18,7 +18,7 @@ return array(
         'mediaron/wp-plugin-info-card' => array(
             'pretty_version' => 'dev-dev',
             'version' => 'dev-dev',
-            'reference' => '2fa2cd27a0c149243191fce80a96ad602e437fdd',
+            'reference' => '9940cfce55559826c97d7d6d2cfeb78a60fc0e4a',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
