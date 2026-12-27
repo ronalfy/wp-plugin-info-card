@@ -596,10 +596,16 @@ class Shortcodes {
 						'sanitize_callback' => 'sanitize_text_field',
 						'required'          => true,
 					),
-					'token'      => array(
+					'token'       => array(
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
 						'required'          => true,
+					),
+					'hideHeading' => array(
+						'type'              => 'boolean',
+						'sanitize_callback' => function ( $value ) {
+							return filter_var( $value, FILTER_VALIDATE_BOOLEAN );
+						},
 					),
 				),
 			)
@@ -3740,6 +3746,60 @@ class Shortcodes {
 	}
 
 	/**
+	 * Issue a public lazy-load token for one WordPress.org author slug.
+	 *
+	 * The token is an HMAC of the author slug, not a stored secret. Cached pages
+	 * can hydrate after transient expiry or a cache purge. It only authorizes
+	 * the author this site already rendered.
+	 *
+	 * @param string $author_slug WordPress.org author slug.
+	 * @return string Token printed into the skeleton markup.
+	 */
+	private static function get_badge_lazy_load_token( $author_slug ) {
+		$author_slug = sanitize_title( $author_slug );
+
+		return hash_hmac( 'sha256', $author_slug, wp_salt( 'wppic_badge_lazy' ) );
+	}
+
+	/**
+	 * Confirm a lazy-load token was minted for this author slug.
+	 *
+	 * HMAC tokens are checked first. Older cached pages may still carry a
+	 * transient token, so that lookup remains as a fallback. Missing, expired,
+	 * and mismatched tokens return the same error so callers cannot tell those
+	 * cases apart.
+	 *
+	 * @param string $token       Token from the request.
+	 * @param string $author_slug Sanitized author slug.
+	 * @return true|array|\WP_Error True for HMAC tokens, stored payload for legacy tokens, or an error.
+	 */
+	private static function verify_badge_lazy_load_token( $token, $author_slug ) {
+		$token       = is_string( $token ) ? $token : '';
+		$author_slug = is_string( $author_slug ) ? $author_slug : '';
+
+		if ( '' !== $token && '' !== $author_slug ) {
+			$expected = self::get_badge_lazy_load_token( $author_slug );
+			if ( strlen( $expected ) === strlen( $token ) && hash_equals( $expected, $token ) ) {
+				return true;
+			}
+		}
+
+		$stored        = '' === $token ? false : get_transient( 'wppic_badge_token_' . $token );
+		$stored_author = ( is_array( $stored ) && isset( $stored['author_slug'] ) ) ? (string) $stored['author_slug'] : '';
+		$author_ok     = '' !== $author_slug && strlen( $stored_author ) === strlen( $author_slug ) && hash_equals( $stored_author, $author_slug );
+
+		if ( ! $author_ok ) {
+			return new \WP_Error(
+				'invalid_token',
+				__( 'Invalid or expired security token.', 'wp-plugin-info-card' ),
+				array( 'status' => 401 )
+			);
+		}
+
+		return $stored;
+	}
+
+	/**
 	 * Get GitHub card HTML.
 	 *
 	 * @param object $request The request object.
@@ -3778,8 +3838,7 @@ class Shortcodes {
 	 * @return \WP_REST_Response|\WP_Error REST API response.
 	 */
 	public function get_profile_badges_html( $request ) {
-		// Validate one-time use token.
-		$token = sanitize_key( $request->get_param( 'token' ) );
+		$token = sanitize_key( (string) $request->get_param( 'token' ) );
 		if ( empty( $token ) ) {
 			return new \WP_Error(
 				'missing_token',
@@ -3788,53 +3847,11 @@ class Shortcodes {
 			);
 		}
 
-		// Get token data from transient.
-		$token_data = get_transient( 'wppic_badge_token_' . $token );
-		if ( false === $token_data ) {
-			return new \WP_Error(
-				'invalid_token',
-				__( 'Invalid or expired security token.', 'wp-plugin-info-card' ),
-				array( 'status' => 401 )
-			);
+		$author_slug = sanitize_title( (string) $request->get_param( 'authorSlug' ) );
+		$verified    = self::verify_badge_lazy_load_token( $token, $author_slug );
+		if ( is_wp_error( $verified ) ) {
+			return $verified;
 		}
-
-		// Get author slug from request (needed for nonce verification).
-		$author_slug = sanitize_title( $request->get_param( 'authorSlug' ) );
-
-		// Verify REST API nonce (additional security layer).
-		$nonce = isset( $token_data['nonce'] ) ? $token_data['nonce'] : '';
-		if ( empty( $nonce ) || ! wp_verify_nonce( $nonce, 'wppic_badge_load_' . $author_slug ) ) {
-			return new \WP_Error(
-				'invalid_nonce',
-				__( 'Invalid security nonce.', 'wp-plugin-info-card' ),
-				array( 'status' => 401 )
-			);
-		}
-
-		// Verify author slug matches token.
-		if ( $author_slug !== $token_data['author_slug'] ) {
-			return new \WP_Error(
-				'author_mismatch',
-				__( 'Author slug mismatch.', 'wp-plugin-info-card' ),
-				array( 'status' => 400 )
-			);
-		}
-
-		// Check attempt limit (allow up to 3 retries for network errors).
-		$attempts = isset( $token_data['attempts'] ) ? absint( $token_data['attempts'] ) : 0;
-		if ( $attempts >= 3 ) {
-			// Delete token after max attempts.
-			delete_transient( 'wppic_badge_token_' . $token );
-			return new \WP_Error(
-				'max_attempts',
-				__( 'Maximum retry attempts exceeded.', 'wp-plugin-info-card' ),
-				array( 'status' => 429 )
-			);
-		}
-
-		// Increment attempt counter.
-		$token_data['attempts'] = $attempts + 1;
-		set_transient( 'wppic_badge_token_' . $token, $token_data, 10 * MINUTE_IN_SECONDS );
 
 		// Fetch profile data (will use multi-layer cache or scrape if needed).
 		$profile_data = Functions::wppic_get_profile_data( $author_slug, false );
@@ -3869,14 +3886,17 @@ class Shortcodes {
 			);
 		}
 
-		// Get hideHeading from token data. Needed to render badge HTML. Used in render_badge_list().
-		$hide_heading = isset( $token_data['hideHeading'] ) ? (bool) $token_data['hideHeading'] : false;
+		if ( $request->has_param( 'hideHeading' ) ) {
+			$hide_heading = (bool) $request->get_param( 'hideHeading' );
+		} elseif ( is_array( $verified ) && isset( $verified['hideHeading'] ) ) {
+			// Older cached pages stored this flag with the transient token.
+			$hide_heading = (bool) $verified['hideHeading'];
+		} else {
+			$hide_heading = false;
+		}
 
 		// Render only badge HTML (not the wrapper).
 		$html = self::render_badge_list( $valid_badges, $hide_heading );
-
-		// Delete token after successful use.
-		delete_transient( 'wppic_badge_token_' . $token );
 
 		return rest_ensure_response( array( 'html' => $html ) );
 	}
@@ -4737,7 +4757,7 @@ class Shortcodes {
 	 *
 	 * @param array  $args       Normalized badge arguments.
 	 * @param string $author_slug Author slug for data attribute.
-	 * @param string $token      One-time use token for data attribute.
+	 * @param string $token      Lazy-load token for data attribute.
 	 * @param string $unique_id  Unique ID for data attribute.
 	 * @return string Loading skeleton HTML.
 	 */
@@ -4787,6 +4807,7 @@ class Shortcodes {
 		if ( ! empty( $token ) ) {
 			$data_attrs['data-token'] = sanitize_key( $token );
 		}
+		$data_attrs['data-hide-heading'] = ! empty( $args['hideHeading'] ) ? '1' : '0';
 		if ( ! empty( $unique_id ) ) {
 			$data_attrs['data-unique-id'] = sanitize_html_class( $unique_id );
 		}
@@ -4820,24 +4841,21 @@ class Shortcodes {
 		$enqueued = true;
 
 		// Register and enqueue script.
-		$script_url = Functions::get_plugin_url( 'dist/profile-badges-lazy-load.js' );
-		$script_ver = Functions::get_plugin_version();
-
+		$deps = require Functions::get_plugin_dir( 'dist/profile-badges-lazy-load.asset.php' );
 		wp_enqueue_script(
 			'wppic-profile-badges-lazy-load',
-			$script_url,
-			array( 'wp-api-fetch' ),
-			$script_ver,
+			Functions::get_plugin_url( 'dist/profile-badges-lazy-load.js' ),
+			$deps['dependencies'],
+			$deps['version'],
 			true
 		);
 
-		// Localize script with REST API URL and nonce.
+		// Localize script with the public REST URL. A session nonce would fail on cached pages.
 		wp_localize_script(
 			'wppic-profile-badges-lazy-load',
 			'wppicProfileBadgesLazyLoad',
 			array(
-				'restUrl'   => Functions::get_rest_url( 'wppic/v2/get_profile_badges_html' ),
-				'restNonce' => wp_create_nonce( 'wp_rest' ),
+				'restUrl' => Functions::get_rest_url( 'wppic/v2/get_profile_badges_html' ),
 			)
 		);
 	}
@@ -5017,24 +5035,8 @@ class Shortcodes {
 					$cached_badges = $cached_data['badges'] ?? $cached_data['member_badges'] ?? array();
 					$content       = self::render_badge_list( $cached_badges, $hide_heading );
 				} else {
-					// No cache: show loading skeleton and generate token for lazy loading.
-					// Generate one-time use token.
-					$token = wp_generate_password( 32, false );
-
-					// Create REST API nonce for additional security.
-					$nonce = wp_create_nonce( 'wppic_badge_load_' . $author_slug );
-
-					// Store token with author slug, nonce, hideHeading, and attempt counter.
-					$token_data = array(
-						'author_slug' => $author_slug,
-						'nonce'       => $nonce,
-						'hideHeading' => $hide_heading,
-						'attempts'    => 0,
-						'created'     => time(),
-					);
-
-					// Store in transient with 10-minute expiration.
-					set_transient( 'wppic_badge_token_' . $token, $token_data, 10 * MINUTE_IN_SECONDS );
+					// No cache: show loading skeleton and mint a cache-safe token for this author.
+					$token = self::get_badge_lazy_load_token( $author_slug );
 
 					// Render loading skeleton with data attributes.
 					$content = self::render_loading_skeleton( $sanitized, $author_slug, $token, $unique_id );
