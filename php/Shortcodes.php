@@ -3680,10 +3680,11 @@ class Shortcodes {
 	}
 
 	/**
-	 * Issue or reuse a public lazy-load token for one GitHub owner/repo.
+	 * Issue a public lazy-load token for one GitHub owner/repo.
 	 *
-	 * The token is not tied to a user, so a cached page can hydrate for every visitor.
-	 * It only authorizes the repository this site already rendered.
+	 * The token is an HMAC of the repository, not a stored secret. Cached pages
+	 * can hydrate after transient expiry or a cache purge. It only authorizes
+	 * the repository this site already rendered.
 	 *
 	 * @param string $username Repository owner.
 	 * @param string $repo     Repository name.
@@ -3692,35 +3693,17 @@ class Shortcodes {
 	private static function get_github_lazy_load_token( $username, $repo ) {
 		$username = sanitize_title( $username );
 		$repo     = sanitize_title( $repo );
-		$ttl      = 12 * HOUR_IN_SECONDS;
-		$repo_key = 'wppic_github_lazy_' . sanitize_key( $username . '/' . $repo );
-		$existing = get_transient( $repo_key );
 
-		if ( is_string( $existing ) && '' !== $existing ) {
-			$stored = get_transient( 'wppic_github_lazy_token_' . $existing );
-			if ( is_array( $stored ) ) {
-				set_transient( $repo_key, $existing, $ttl );
-				set_transient( 'wppic_github_lazy_token_' . $existing, $stored, $ttl );
-				return $existing;
-			}
-		}
-
-		$token   = wp_generate_password( 32, false );
-		$payload = array(
-			'username' => $username,
-			'repo'     => $repo,
-		);
-		set_transient( $repo_key, $token, $ttl );
-		set_transient( 'wppic_github_lazy_token_' . $token, $payload, $ttl );
-
-		return $token;
+		return hash_hmac( 'sha256', $username . '/' . $repo, wp_salt( 'wppic_github_lazy' ) );
 	}
 
 	/**
 	 * Confirm a lazy-load token was minted for this owner and repo.
 	 *
-	 * Missing, expired, and mismatched tokens return the same error so callers
-	 * cannot tell those cases apart.
+	 * HMAC tokens are checked first. Older cached pages may still carry a
+	 * transient token, so that lookup remains as a fallback. Missing, expired,
+	 * and mismatched tokens return the same error so callers cannot tell those
+	 * cases apart.
 	 *
 	 * @param string $token    Token from the request.
 	 * @param string $username Sanitized owner.
@@ -3728,7 +3711,17 @@ class Shortcodes {
 	 * @return true|\WP_Error
 	 */
 	private static function verify_github_lazy_load_token( $token, $username, $repo ) {
-		$token           = is_string( $token ) ? $token : '';
+		$token    = is_string( $token ) ? $token : '';
+		$username = is_string( $username ) ? $username : '';
+		$repo     = is_string( $repo ) ? $repo : '';
+
+		if ( '' !== $token && '' !== $username && '' !== $repo ) {
+			$expected = self::get_github_lazy_load_token( $username, $repo );
+			if ( strlen( $expected ) === strlen( $token ) && hash_equals( $expected, $token ) ) {
+				return true;
+			}
+		}
+
 		$stored          = '' === $token ? false : get_transient( 'wppic_github_lazy_token_' . $token );
 		$stored_username = ( is_array( $stored ) && isset( $stored['username'] ) ) ? (string) $stored['username'] : '';
 		$stored_repo     = ( is_array( $stored ) && isset( $stored['repo'] ) ) ? (string) $stored['repo'] : '';
